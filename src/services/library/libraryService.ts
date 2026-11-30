@@ -66,7 +66,32 @@ export interface CollectionItem {
   name: string;
   color?: string;
   item_count: number;
+  watched_count: number;
   created_at: string;
+}
+
+export interface SharedCollectionItem {
+  title: string;
+  file_name: string;
+  quick_hash?: string;
+  media_type: string;
+  category?: string;
+  series_name?: string;
+  season_number?: number;
+  episode_number?: number;
+  episode_title?: string;
+  year?: string;
+  is_watched: boolean;
+}
+
+export interface SharedCollectionPayload {
+  version: number;
+  name: string;
+  color?: string;
+  exported_at: string;
+  watched_count: number;
+  total_count: number;
+  items: SharedCollectionItem[];
 }
 
 export interface SeriesOverview {
@@ -764,6 +789,14 @@ class LibraryService {
     } catch {
       return [];
     }
+  }
+
+  public async exportCollection(filePath: string, payload: SharedCollectionPayload): Promise<void> {
+    await invoke<void>("export_collection_to_file", { filePath, payload });
+  }
+
+  public async importCollection(filePath: string): Promise<SharedCollectionPayload> {
+    return await invoke<SharedCollectionPayload>("import_collection_from_file", { filePath });
   }
 
   public async exportBackup(): Promise<string> {

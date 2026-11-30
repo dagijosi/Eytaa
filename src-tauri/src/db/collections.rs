@@ -9,6 +9,7 @@ pub struct CollectionDto {
     pub name: String,
     pub color: Option<String>,
     pub item_count: usize,
+    pub watched_count: usize,
     pub created_at: String,
 }
 
@@ -17,9 +18,12 @@ pub fn db_get_collections(state: tauri::State<'_, DbState>) -> Result<Vec<Collec
     let conn = state.conn.lock().map_err(|_| "Database mutex poisoned")?;
     let mut stmt = conn
         .prepare(
-            "SELECT c.id, c.name, c.color, c.created_at, COUNT(ci.file_path) as cnt
+            "SELECT c.id, c.name, c.color, c.created_at,
+                    COUNT(ci.file_path) as cnt,
+                    COALESCE(SUM(CASE WHEN li.is_watched = 1 THEN 1 ELSE 0 END), 0) as watched_cnt
              FROM collections c
              LEFT JOIN collection_items ci ON c.id = ci.collection_id
+             LEFT JOIN library_items li ON ci.file_path = li.file_path
              GROUP BY c.id
              ORDER BY c.name COLLATE NOCASE ASC",
         )
@@ -28,12 +32,14 @@ pub fn db_get_collections(state: tauri::State<'_, DbState>) -> Result<Vec<Collec
     let rows = stmt
         .query_map([], |row| {
             let cnt: i64 = row.get(4)?;
+            let watched_cnt: i64 = row.get(5)?;
             Ok(CollectionDto {
                 id: row.get(0)?,
                 name: row.get(1)?,
                 color: row.get(2)?,
                 created_at: row.get(3)?,
                 item_count: cnt.max(0) as usize,
+                watched_count: watched_cnt.max(0) as usize,
             })
         })
         .map_err(|e| e.to_string())?
@@ -75,6 +81,7 @@ pub fn db_create_collection(
         name: trimmed,
         color,
         item_count: 0,
+        watched_count: 0,
         created_at,
     })
 }

@@ -1320,3 +1320,57 @@ pub fn import_playlist_from_file(file_path: String) -> Result<Vec<PlaylistItemDt
 
     Ok(items)
 }
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct SharedCollectionItem {
+    pub title: String,
+    pub file_name: String,
+    pub quick_hash: Option<String>,
+    pub media_type: String,
+    pub category: Option<String>,
+    pub series_name: Option<String>,
+    pub season_number: Option<i64>,
+    pub episode_number: Option<i64>,
+    pub episode_title: Option<String>,
+    pub year: Option<String>,
+    pub is_watched: bool,
+}
+
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub struct SharedCollectionPayload {
+    pub version: u32,
+    pub name: String,
+    pub color: Option<String>,
+    pub exported_at: String,
+    pub watched_count: usize,
+    pub total_count: usize,
+    pub items: Vec<SharedCollectionItem>,
+}
+
+/// Exports a shareable collection file (.eytaa-collection / .json) containing metadata & watched progress
+#[tauri::command]
+pub fn export_collection_to_file(
+    file_path: String,
+    payload: SharedCollectionPayload,
+) -> Result<(), String> {
+    let path = Path::new(&file_path);
+    let mut file = fs::File::create(path).map_err(|e| format!("Failed to create file: {}", e))?;
+    let json_str = serde_json::to_string_pretty(&payload)
+        .map_err(|e| format!("Serialization error: {}", e))?;
+    file.write_all(json_str.as_bytes())
+        .map_err(|e| format!("Write error: {}", e))?;
+    Ok(())
+}
+
+/// Imports a shared collection file (.eytaa-collection / .json)
+#[tauri::command]
+pub fn import_collection_from_file(file_path: String) -> Result<SharedCollectionPayload, String> {
+    let path = Path::new(&file_path);
+    if !path.exists() {
+        return Err(format!("File not found: {}", file_path));
+    }
+    let content = fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let parsed: SharedCollectionPayload = serde_json::from_str(&content)
+        .map_err(|e| format!("Invalid collection file: {}", e))?;
+    Ok(parsed)
+}

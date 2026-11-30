@@ -285,6 +285,8 @@ pub fn run() {
             library::cancel_library_scan,
             library::export_playlist_to_file,
             library::import_playlist_from_file,
+            library::export_collection_to_file,
+            library::import_collection_from_file,
             db::db_reconcile_missing_items,
             db::db_clean_missing_items,
             db::db_reclassify_all_media,

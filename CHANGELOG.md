@@ -4,6 +4,18 @@ All notable changes to **EYTAA** will be documented in this file.
 
 ---
 
+## [0.3.3] - 2026-11-30
+
+### 🔗 Shareable Collections & Watched Progress
+- **Collection Watched Progress & Filters (`CollectionsView`)**: Added a live `watched/total` progress bar and percentage in the collection header, per-collection watched counts in the sidebar (`db_get_collections`), and **All / Unwatched / Watched** filter pills.
+- **Export & Import Shared Collections (`.eytaa-collection`)**: Added `export_collection_to_file` and `import_collection_from_file` Tauri commands to share collections as `.eytaa-collection` / `.json` metadata files (preserving titles, years, series/episode info, and watched status). Imported collections automatically match items against your local library and list any missing titles.
+- **Copy Collection Summary**: Added a **Copy Summary** button to copy a formatted checklist (`✅` / `⬜`) with watched progress to the clipboard.
+
+### 🪟 Windows Integration
+- **Windows Default Apps & "Open with" Registration (`hooks.nsh`)**: Added NSIS `NSIS_HOOK_POSTINSTALL` / `NSIS_HOOK_POSTUNINSTALL` hooks in `src-tauri/windows/hooks.nsh` to register EYTAA under `HKCU\Software\RegisteredApplications`, `Capabilities\FileAssociations`, and `Applications\eytaa.exe` so Windows **Default apps** and **Open with** recognize EYTAA automatically after installation.
+
+---
+
 ## [0.3.2] - 2026-11-28
 
 ### ⚡ Performance & Battery Optimization

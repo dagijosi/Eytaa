@@ -1,7 +1,111 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
-import { FolderPlus, Play, Trash2, Layers, Plus, Search, Check, Shuffle, Edit3 } from "lucide-react";
-import { libraryService, CollectionItem, LibraryItem } from "../../services/library/libraryService";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import {
+  FolderPlus,
+  Play,
+  Trash2,
+  Layers,
+  Plus,
+  Search,
+  Check,
+  Shuffle,
+  Edit3,
+  Download,
+  Upload,
+  Copy,
+  X,
+} from "lucide-react";
+import {
+  libraryService,
+  CollectionItem,
+  LibraryItem,
+  SharedCollectionItem,
+  SharedCollectionPayload,
+} from "../../services/library/libraryService";
 import { MediaCard } from "./MediaCard";
+
+function formatItemLabel(item: {
+  title: string;
+  series_name?: string;
+  season_number?: number;
+  episode_number?: number;
+  year?: string;
+}): string {
+  const prefix = item.series_name
+    ? `${item.series_name}${
+        item.season_number != null && item.episode_number != null
+          ? ` S${String(item.season_number).padStart(2, "0")}E${String(item.episode_number).padStart(2, "0")}`
+          : ""
+      } — `
+    : "";
+  const yearSuffix = item.year && !item.series_name ? ` (${item.year})` : "";
+  return `${prefix}${item.title}${yearSuffix}`;
+}
+
+function buildSharePayload(
+  collection: CollectionItem,
+  items: LibraryItem[],
+): SharedCollectionPayload {
+  const watchedCount = items.filter((i) => i.is_watched).length;
+  return {
+    version: 1,
+    name: collection.name,
+    color: collection.color,
+    exported_at: new Date().toISOString(),
+    watched_count: watchedCount,
+    total_count: items.length,
+    items: items.map((item) => ({
+      title: item.title,
+      file_name: item.file_name,
+      quick_hash: item.quick_hash,
+      media_type: item.media_type,
+      category: item.category,
+      series_name: item.series_name,
+      season_number: item.season_number,
+      episode_number: item.episode_number,
+      episode_title: item.episode_title,
+      year: item.year,
+      is_watched: item.is_watched,
+    })),
+  };
+}
+
+function matchSharedItemToLibrary(
+  shared: SharedCollectionItem,
+  libraryItems: LibraryItem[],
+): LibraryItem | undefined {
+  if (shared.quick_hash) {
+    const byHash = libraryItems.find((i) => i.quick_hash && i.quick_hash === shared.quick_hash);
+    if (byHash) return byHash;
+  }
+
+  const sharedFile = shared.file_name.trim().toLowerCase();
+  if (sharedFile) {
+    const byFile = libraryItems.find((i) => i.file_name.trim().toLowerCase() === sharedFile);
+    if (byFile) return byFile;
+  }
+
+  if (shared.series_name && shared.season_number != null && shared.episode_number != null) {
+    const targetSeries = shared.series_name.trim().toLowerCase();
+    const byEpisode = libraryItems.find(
+      (i) =>
+        i.series_name?.trim().toLowerCase() === targetSeries &&
+        i.season_number === shared.season_number &&
+        i.episode_number === shared.episode_number,
+    );
+    if (byEpisode) return byEpisode;
+  }
+
+  const targetTitle = shared.title.trim().toLowerCase();
+  if (shared.year) {
+    const byTitleYear = libraryItems.find(
+      (i) => i.title.trim().toLowerCase() === targetTitle && i.year === shared.year,
+    );
+    if (byTitleYear) return byTitleYear;
+  }
+
+  return libraryItems.find((i) => i.title.trim().toLowerCase() === targetTitle);
+}
 
 interface CollectionsViewProps {
   allItems: LibraryItem[];
@@ -43,6 +147,12 @@ export function CollectionsView({
   const [pickerSearch, setPickerSearch] = useState("");
   const [isRenaming, setIsRenaming] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
+  const [watchFilter, setWatchFilter] = useState<"all" | "unwatched" | "watched">("all");
+  const [copiedFeedback, setCopiedFeedback] = useState(false);
+  const [shareNotice, setShareNotice] = useState<{
+    message: string;
+    missingItems?: SharedCollectionItem[];
+  } | null>(null);
 
   const loadCollections = useCallback(async () => {
     const list = await libraryService.getCollections();
@@ -137,6 +247,112 @@ export function CollectionsView({
     [allItems, pathSet],
   );
   const activeCollection = collections.find((c) => c.id === activeCollectionId) || null;
+  const watchedCount = useMemo(
+    () => activeItems.filter((item) => item.is_watched).length,
+    [activeItems],
+  );
+  const watchedPct = activeItems.length > 0 ? Math.round((watchedCount / activeItems.length) * 100) : 0;
+  const visibleItems = useMemo(() => {
+    if (watchFilter === "watched") return activeItems.filter((i) => i.is_watched);
+    if (watchFilter === "unwatched") return activeItems.filter((i) => !i.is_watched);
+    return activeItems;
+  }, [activeItems, watchFilter]);
+
+  const handleCopySummary = async () => {
+    if (!activeCollection) return;
+    const header = `🎬 ${activeCollection.name} — ${watchedCount}/${activeItems.length} watched (${watchedPct}%)`;
+    const lines = activeItems.map(
+      (item) => `${item.is_watched ? "✅" : "⬜"} ${formatItemLabel(item)}`,
+    );
+    const text = [header, ...lines].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedFeedback(true);
+      window.setTimeout(() => setCopiedFeedback(false), 2000);
+    } catch (err) {
+      console.warn("Copy collection summary failed:", err);
+    }
+  };
+
+  const handleExportCollection = async () => {
+    if (!activeCollection) return;
+    try {
+      const safeName = activeCollection.name.replace(/[<>:"/\\|?*]+/g, "_").trim() || "collection";
+      const savePath = await saveDialog({
+        title: "Share / Export Collection",
+        defaultPath: `${safeName}.eytaa-collection`,
+        filters: [
+          { name: "EYTAA Collection", extensions: ["eytaa-collection"] },
+          { name: "JSON File", extensions: ["json"] },
+        ],
+      });
+      if (!savePath) return;
+      const payload = buildSharePayload(activeCollection, activeItems);
+      await libraryService.exportCollection(savePath, payload);
+      setShareNotice({
+        message: `Exported "${activeCollection.name}" (${activeItems.length} items, ${watchedCount} watched). Share this file with a friend!`,
+      });
+    } catch (err) {
+      console.warn("Export collection failed:", err);
+      setShareNotice({ message: "Failed to export collection file." });
+    }
+  };
+
+  const handleImportCollection = async () => {
+    try {
+      const selected = await openDialog({
+        title: "Import Shared Collection",
+        multiple: false,
+        filters: [
+          { name: "EYTAA Collection (*.eytaa-collection, *.json)", extensions: ["eytaa-collection", "json"] },
+        ],
+      });
+      if (!selected || typeof selected !== "string") return;
+
+      const payload = await libraryService.importCollection(selected);
+      const baseName = payload.name.trim() || "Shared Collection";
+      const existingNames = new Set(collections.map((c) => c.name.toLowerCase()));
+      const finalName = existingNames.has(baseName.toLowerCase())
+        ? `${baseName} (Shared)`
+        : baseName;
+
+      const created = await libraryService.createCollection(finalName, payload.color);
+      const matchedPaths: string[] = [];
+      const missingItems: SharedCollectionItem[] = [];
+
+      for (const sharedItem of payload.items) {
+        const match = matchSharedItemToLibrary(sharedItem, allItems);
+        if (match) {
+          if (!matchedPaths.includes(match.file_path)) {
+            matchedPaths.push(match.file_path);
+          }
+        } else {
+          missingItems.push(sharedItem);
+        }
+      }
+
+      if (matchedPaths.length > 0) {
+        await libraryService.addToCollection(created.id, matchedPaths);
+      }
+
+      await loadCollections();
+      setActiveCollectionId(created.id);
+      setWatchFilter("all");
+      onCollectionsChanged?.();
+
+      const sharerStats =
+        payload.total_count > 0
+          ? ` (sharer watched ${payload.watched_count}/${payload.total_count})`
+          : "";
+      setShareNotice({
+        message: `Imported "${finalName}": matched ${matchedPaths.length} of ${payload.items.length} items in your library${sharerStats}.`,
+        missingItems: missingItems.length > 0 ? missingItems : undefined,
+      });
+    } catch (err) {
+      console.warn("Import collection failed:", err);
+      setShareNotice({ message: "Could not import collection. Make sure it is a valid .eytaa-collection file." });
+    }
+  };
 
   const pickerCandidates = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
@@ -179,8 +395,53 @@ export function CollectionsView({
             <FolderPlus className="w-3.5 h-3.5" />
             <span>Create Collection</span>
           </button>
+          <button
+            type="button"
+            onClick={() => void handleImportCollection()}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 border border-white/15 text-neutral-200 cursor-pointer transition"
+            title="Import a shared .eytaa-collection file from a friend"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            <span>Import</span>
+          </button>
         </div>
       </form>
+
+      {shareNotice && (
+        <div className="p-3.5 rounded-2xl bg-white/[0.04] border border-white/15 space-y-2">
+          <div className="flex items-start justify-between gap-3">
+            <p className="text-xs text-neutral-200 font-medium">{shareNotice.message}</p>
+            <button
+              type="button"
+              onClick={() => setShareNotice(null)}
+              className="p-1 rounded-lg text-neutral-400 hover:text-white hover:bg-white/10 cursor-pointer shrink-0"
+              title="Dismiss"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+          {shareNotice.missingItems && shareNotice.missingItems.length > 0 && (
+            <div className="pt-2 border-t border-white/10 space-y-1">
+              <p className="text-[11px] font-semibold text-neutral-400">
+                Not in your local library yet ({shareNotice.missingItems.length}):
+              </p>
+              <div className="max-h-32 overflow-y-auto space-y-1 pr-1">
+                {shareNotice.missingItems.map((m, idx) => (
+                  <div
+                    key={`${m.file_name}-${idx}`}
+                    className="flex items-center justify-between gap-2 text-[11px] text-neutral-300 bg-black/30 px-2.5 py-1 rounded-lg"
+                  >
+                    <span className="truncate">{formatItemLabel(m)}</span>
+                    <span className="text-[10px] font-mono text-neutral-500 shrink-0">
+                      {m.is_watched ? "Sharer watched" : "Sharer unwatched"}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {collections.length === 0 ? (
         <div className="py-16 text-center rounded-2xl border border-white/5 bg-white/[0.02]">
@@ -210,6 +471,7 @@ export function CollectionsView({
                     <div className="text-xs font-bold truncate">{col.name}</div>
                     <div className="text-[10px] font-mono text-neutral-500">
                       {col.item_count} {col.item_count === 1 ? "item" : "items"}
+                      {col.item_count > 0 ? ` · ${col.watched_count}/${col.item_count} watched` : ""}
                     </div>
                   </div>
                   <button
@@ -275,11 +537,29 @@ export function CollectionsView({
                       </button>
                     </div>
                   )}
-                  <p className="text-[11px] text-neutral-500">
-                    {activeItems.length} items in collection
-                  </p>
+                  <div className="flex flex-wrap items-center gap-3 mt-1">
+                    <p className="text-[11px] text-neutral-400">
+                      {activeItems.length} {activeItems.length === 1 ? "item" : "items"}
+                      {activeItems.length > 0 && (
+                        <>
+                          {" · "}
+                          <span className="text-neutral-200 font-semibold">
+                            {watchedCount}/{activeItems.length} watched ({watchedPct}%)
+                          </span>
+                        </>
+                      )}
+                    </p>
+                    {activeItems.length > 0 && (
+                      <div className="w-28 h-1.5 rounded-full bg-white/10 overflow-hidden">
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{ width: `${watchedPct}%`, backgroundColor: accentColor }}
+                        />
+                      </div>
+                    )}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setShowAddPicker((p) => !p)}
@@ -294,6 +574,28 @@ export function CollectionsView({
                   </button>
                   {activeItems.length > 0 && (
                     <>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopySummary()}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 border border-white/10 text-neutral-200 cursor-pointer transition"
+                        title="Copy collection list and watched progress to clipboard"
+                      >
+                        {copiedFeedback ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-400" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                        <span>{copiedFeedback ? "Copied!" : "Copy Summary"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleExportCollection()}
+                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 border border-white/10 text-neutral-200 cursor-pointer transition"
+                        title="Export shareable .eytaa-collection file"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Share File</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -319,6 +621,34 @@ export function CollectionsView({
                     </>
                   )}
                 </div>
+              </div>
+            )}
+
+            {activeItems.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                {(
+                  [
+                    { key: "all", label: `All (${activeItems.length})` },
+                    { key: "unwatched", label: `Unwatched (${activeItems.length - watchedCount})` },
+                    { key: "watched", label: `Watched (${watchedCount})` },
+                  ] as const
+                ).map((tab) => {
+                  const selected = watchFilter === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setWatchFilter(tab.key)}
+                      className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer ${
+                        selected
+                          ? "bg-white/15 text-white border border-white/25"
+                          : "bg-white/[0.03] text-neutral-400 hover:text-white border border-white/5"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
               </div>
             )}
 
@@ -376,6 +706,10 @@ export function CollectionsView({
               <div className="py-12 text-center text-xs text-neutral-500 rounded-xl border border-white/5 bg-white/[0.02]">
                 This collection is empty. Click <strong className="text-neutral-300">Add Movies / Shows</strong> above to add items.
               </div>
+            ) : visibleItems.length === 0 ? (
+              <div className="py-12 text-center text-xs text-neutral-500 rounded-xl border border-white/5 bg-white/[0.02]">
+                No {watchFilter} items in this collection.
+              </div>
             ) : (
               <div
                 className={`grid gap-3.5 ${
@@ -384,7 +718,7 @@ export function CollectionsView({
                     : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3"
                 }`}
               >
-                {activeItems.map((item) => (
+                {visibleItems.map((item) => (
                   <MediaCard
                     key={item.file_path}
                     item={item}
