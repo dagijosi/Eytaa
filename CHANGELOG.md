@@ -4,6 +4,18 @@ All notable changes to **EYTAA** will be documented in this file.
 
 ---
 
+## [0.3.5] - 2026-12-12
+
+### 🐛 Bug Fixes & Series Parsing
+- **`A.K.A.` Alternate-Title & Scene Audio Tag Cleanup (`library.rs`, `mediaTitle.ts`, `metadataScraperService.ts`)**: Stripped `A.K.A.` / `AKA` alternate-title suffixes from show names and expanded scene noise filtering (`DUAL-AUDIO`, `GER`, `ENG`, `6CH`, `2CH`, `8CH`, `PSA`, `webdl`) so international dual-audio TV releases group and display cleanly.
+- **`1x02` & Multi-Episode Parsing (`library.rs`, `mediaTitle.ts`)**: Added `1x02` / `01x02` season-episode detection in the Rust library scanner and clean multi-episode (`S01E01-E02`, `S01E01E02`) handling without leaking trailing episode tags into episode titles.
+- **Automatic Library Reclassification (`db/mod.rs`)**: Bumped `PARSER_VERSION` to `3` so existing non-manual library entries are automatically reclassified on startup.
+
+### 🏗️ Architecture & Refactoring
+- **`MediaLibraryModal` Decomposition**: Extracted `HubView`, `MusicView`, `FoldersView`, `SeriesCard`, and `mediaCenterUtils` into `src/components/mediaCenter/`, reducing `MediaLibraryModal.tsx` by over 1,000 lines.
+
+---
+
 ## [0.3.4] - 2026-12-12
 
 ### ✨ New Features & Integrations

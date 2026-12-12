@@ -112,8 +112,12 @@ class MetadataScraperService {
 
   private stripCommonTags(str: string): string {
     const cutPattern =
-      /\b(2160p|1080p|720p|480p|4k|uhd|hdr|hdr10|dovi|dv|web-dl|webrip|bluray|bdrip|brrip|dvdrip|hdtv|hevc|x264|x265|h264|h265|10bit|8bit|aac|ac3|dts|truehd|atmos|flux|yify|yts|megusta|rarbg|eztv|repack|proper)\b.*$/i;
+      /\b(2160p|1080p|720p|480p|4k|uhd|hdr|hdr10|dovi|dv|web-dl|webdl|webrip|bluray|bdrip|brrip|dvdrip|hdtv|hevc|x264|x265|h264|h265|10bit|8bit|aac|ac3|dts|truehd|atmos|dual-audio|dual|multi|6ch|2ch|8ch|ger|eng|psa|flux|yify|yts|megusta|rarbg|eztv|repack|proper)\b.*$/i;
     let s = str.replace(cutPattern, "");
+    const akaMatch = s.match(/^(.*?)\s+\b(?:a\.?\s*k\.?\s*a\.?)\b.*$/i);
+    if (akaMatch && akaMatch[1].trim().length >= 2) {
+      s = akaMatch[1].trim();
+    }
     s = s.replace(/\[[^\]]*\]/g, "");
     s = s.replace(/\([^)]*\)/g, "");
     s = s.replace(/^[-–—\s]+|[-–—\s]+$/g, "").trim();

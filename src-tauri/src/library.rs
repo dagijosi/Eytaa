@@ -154,9 +154,10 @@ fn strip_scene_noise(s: &str) -> String {
         "webrip", "webdl", "bluray", "bdrip", "brrip", "dvdrip", "hdtv", "hevc",
         "x264", "x265", "h264", "h265", "avc", "10bit", "8bit", "aac", "ac3", "dts",
         "truehd", "atmos", "eac3", "ddp", "opus", "flac",
-        "yify", "yts", "rarbg", "eztv", "repack", "proper", "remux", "remastered",
-        "unrated", "extended", "complete", "imax", "dual", "multi", "vostfr",
-        "dsnp", "amzn", "atvp", "hmax", "hulu",
+        "yify", "yts", "rarbg", "eztv", "psa", "repack", "proper", "remux", "remastered",
+        "unrated", "extended", "complete", "imax", "dual", "audio", "multi", "vostfr",
+        "ger", "eng", "fre", "spa", "ita", "jpn", "kor", "6ch", "2ch", "8ch", "dubbed", "subbed",
+        "dsnp", "amzn", "atvp", "hmax", "hulu", "web", "dl",
     ];
 
     let words: Vec<&str> = s.split_whitespace().collect();
@@ -193,6 +194,26 @@ fn strip_scene_noise(s: &str) -> String {
         clean_words.push(word);
     }
     clean_words.join(" ")
+}
+
+fn strip_aka_suffix(s: &str) -> String {
+    let words: Vec<&str> = s.split_whitespace().collect();
+    for i in 0..words.len() {
+        let lower = words[i].to_lowercase();
+        let is_aka_single = lower == "aka" && i > 0;
+        let is_aka_split = i + 2 < words.len()
+            && i > 0
+            && words[i].eq_ignore_ascii_case("a")
+            && words[i + 1].eq_ignore_ascii_case("k")
+            && words[i + 2].eq_ignore_ascii_case("a");
+        if is_aka_single || is_aka_split {
+            let prefix = words[..i].join(" ");
+            if prefix.chars().count() >= 2 {
+                return prefix;
+            }
+        }
+    }
+    s.to_string()
 }
 
 fn is_generic_folder_name(name: &str) -> bool {
@@ -505,8 +526,27 @@ pub fn parse_media_info(
                     m += 1;
                 }
                 let episode_digits: String = chars[k + 1..m].iter().collect();
+                // Advance past optional multi-episode suffix (e.g. S01E01E02, S01E01-E02)
+                let mut end_m = m;
+                loop {
+                    let mut p = end_m;
+                    while p < len && (chars[p] == '.' || chars[p] == '_' || chars[p] == '-' || chars[p] == ' ') {
+                        p += 1;
+                    }
+                    if p < len && chars[p].to_ascii_lowercase() == 'e' && p + 1 < len && chars[p + 1].is_ascii_digit() {
+                        let mut q = p + 1;
+                        while q < len && chars[q].is_ascii_digit() {
+                            q += 1;
+                        }
+                        if q - (p + 1) <= 3 {
+                            end_m = q;
+                            continue;
+                        }
+                    }
+                    break;
+                }
                 if let (Ok(s_num), Ok(e_num)) = (season_digits.parse::<i64>(), episode_digits.parse::<i64>()) {
-                    s_idx = Some((i, m, s_num, e_num));
+                    s_idx = Some((i, end_m, s_num, e_num));
                     break;
                 }
             }
@@ -558,7 +598,7 @@ pub fn parse_media_info(
             show_name = "Series".to_string();
         }
 
-        let (cleaned_show, year_opt, _) = clean_series_name_and_extract_metadata(&show_name);
+        let (cleaned_show, year_opt, _) = clean_series_name_and_extract_metadata(&strip_aka_suffix(&show_name));
         if cleaned_show.chars().count() >= 2 {
             show_name = cleaned_show;
         }
@@ -677,7 +717,7 @@ pub fn parse_media_info(
         );
     }
 
-    // 2. Check for Season.Episode dot pattern (e.g. "Criminal Minds 1.01", "Show 2.14(@ Intermedia)")
+    // 2. Check for Season.Episode dot or 'x' pattern (e.g. "Criminal Minds 1.01", "Show 1x02")
     let mut dot_ep_idx = None;
     for i in 0..len {
         let left_bounded = i == 0 || chars[i - 1] == ' ' || chars[i - 1] == '.' || chars[i - 1] == '_' || chars[i - 1] == '-';
@@ -687,15 +727,17 @@ pub fn parse_media_info(
                 j += 1;
             }
             let s_len = j - i;
-            if s_len >= 1 && s_len <= 2 && j < len && chars[j] == '.' {
+            let is_dot = j < len && chars[j] == '.';
+            let is_x = j < len && chars[j].to_ascii_lowercase() == 'x';
+            if s_len >= 1 && s_len <= 2 && (is_dot || is_x) {
                 let ep_start = j + 1;
                 let mut ep_end = ep_start;
                 while ep_end < len && chars[ep_end].is_ascii_digit() {
                     ep_end += 1;
                 }
                 let ep_len = ep_end - ep_start;
-                // Episode is exactly 2 digits (e.g. 01..99)
-                if ep_len == 2 {
+                // Episode is 2 digits for dot pattern (e.g. 1.01) or 2-3 digits for 'x' pattern (e.g. 1x02, 1x102)
+                if (is_dot && ep_len == 2) || (is_x && (2..=3).contains(&ep_len)) {
                     let right_bounded = ep_end == len
                         || chars[ep_end] == ' '
                         || chars[ep_end] == '('

@@ -16,6 +16,8 @@ export function normalizeSeriesKey(name?: string | null): string {
   if (s.startsWith("the ")) s = s.slice(4).trim();
   if (s.startsWith("a ")) s = s.slice(2).trim();
   if (s.startsWith("an ")) s = s.slice(3).trim();
+  // Strip alternate-title markers like "A.K.A. Die Welt zwischen uns" or "AKA ..."
+  s = s.replace(/\s+\b(?:a\.?\s*k\.?\s*a\.?)\b.*$/i, "").trim();
   // eslint-disable-next-line no-useless-escape
   s = s.replace(/[\(\[]?(19\d\d|20\d\d)[\)\]]?/g, "").trim();
   s = s.replace(/[._\-:,]/g, " ").replace(/\s+/g, " ").trim();
@@ -62,8 +64,8 @@ export function formatMediaTitle(rawTitle?: string | null, filePath?: string | n
 
 
 
-  // 1. Check for standard TV Show pattern: "Show.Name.S01E02.Episode.Title..." or "Show Name S01E02..."
-  const tvPattern = /(.*?)[.\s_]+[sS](\d{1,2})[.\s_-]*[eE](\d{1,3})(?:[.\s_-]+(.*))?$/;
+  // 1. Check for standard TV Show pattern: "Show.Name.S01E02.Episode.Title..." or multi-episode "S01E01-E02"
+  const tvPattern = /(.*?)[.\s_]+[sS](\d{1,2})[.\s_-]*[eE](\d{1,3})(?:[.\s_-]*[eE]\d{1,3})*(?:[.\s_-]+(.*))?$/;
   const tvMatch = cleaned.match(tvPattern);
 
   if (tvMatch) {
@@ -155,6 +157,12 @@ function cleanShowOrMovieName(str: string): string {
     .replace(/\([^\)]*\)/g, "")
     .trim();
 
+  // Strip alternate-title markers (e.g. "Maxton Hall ... A K A Die Welt zwischen uns")
+  const akaMatch = s.match(/^(.*?)\s+\b(?:a\.?\s*k\.?\s*a\.?)\b.*$/i);
+  if (akaMatch && akaMatch[1].trim().length >= 2) {
+    s = akaMatch[1].trim();
+  }
+
   // Strip 4-digit release year if attached to show name e.g. "The Godfather 2024" -> "The Godfather"
   s = s.replace(/\b(19\d\d|20\d\d)\b/g, "").trim();
 
@@ -171,7 +179,7 @@ function cleanEpisodeTitle(str: string): string {
 
   // Cut off at first known release tag
   const cutPattern =
-    /\b(2160p|1080p|720p|480p|4k|uhd|hdr|hdr10|dovi|dv|web-dl|webrip|bluray|bdrip|brrip|dvdrip|hdtv|hevc|x264|x265|h264|h265|10bit|8bit|aac|ac3|dts|truehd|atmos|flux|yify|yts|megusta|rarbg|eztv|repack|proper)\b.*$/i;
+    /\b(2160p|1080p|720p|480p|4k|uhd|hdr|hdr10|dovi|dv|web-dl|webdl|webrip|bluray|bdrip|brrip|dvdrip|hdtv|hevc|x264|x265|h264|h265|10bit|8bit|aac|ac3|dts|truehd|atmos|dual-audio|dual|multi|6ch|2ch|8ch|ger|eng|psa|flux|yify|yts|megusta|rarbg|eztv|repack|proper)\b.*$/i;
 
   let s = str.replace(cutPattern, "");
   s = s.replace(/\[[^\]]*\]/g, "");
@@ -184,7 +192,7 @@ function cleanEpisodeTitle(str: string): string {
 
 function cleanGeneralTitle(str: string): string {
   const cutPattern =
-    /\b(2160p|1080p|720p|480p|4k|uhd|hdr|hdr10|dovi|dv|web-dl|webrip|bluray|bdrip|brrip|dvdrip|hdtv|hevc|x264|x265|h264|h265|10bit|8bit|aac|ac3|dts|truehd|atmos|flux|yify|yts|megusta|rarbg|eztv|repack|proper)\b.*$/i;
+    /\b(2160p|1080p|720p|480p|4k|uhd|hdr|hdr10|dovi|dv|web-dl|webdl|webrip|bluray|bdrip|brrip|dvdrip|hdtv|hevc|x264|x265|h264|h265|10bit|8bit|aac|ac3|dts|truehd|atmos|dual-audio|dual|multi|6ch|2ch|8ch|ger|eng|psa|flux|yify|yts|megusta|rarbg|eztv|repack|proper)\b.*$/i;
 
   let s = str.replace(cutPattern, "");
   s = s.replace(/\[[^\]]*\]/g, "");

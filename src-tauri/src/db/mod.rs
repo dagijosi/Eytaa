@@ -256,7 +256,7 @@ pub fn init_db(app: &AppHandle) -> Result<DbState, String> {
 
     // Re-parse the whole library only when the metadata parser version changes.
     // This keeps startup fast while still auto-healing libraries after upgrades.
-    const PARSER_VERSION: i64 = 2;
+    const PARSER_VERSION: i64 = 3;
     let stored_parser_version: Option<i64> = conn
         .query_row(
             "SELECT value FROM user_preferences WHERE key = 'parserVersion'",

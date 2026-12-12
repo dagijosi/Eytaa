@@ -8,8 +8,6 @@ import {
   Film,
   Music,
   Heart,
-  Clock,
-  Trash2,
   LayoutGrid,
   List,
   Copy,
@@ -17,18 +15,12 @@ import {
   Ban,
   Tv,
   CheckCircle2,
-  ChevronRight,
-  Flame,
   Edit3,
-  Camera,
-  Play,
   LayoutDashboard,
   SlidersHorizontal,
-  History,
   BarChart3,
   RectangleVertical,
   RectangleHorizontal,
-  Layers,
   Menu,
   Minus,
   Square,
@@ -37,8 +29,6 @@ import {
   FolderHeart,
   CheckSquare,
   Shuffle,
-  Disc3,
-  ArrowLeft,
   Loader2,
 } from "lucide-react";
 import { motion } from "framer-motion";
@@ -65,8 +55,21 @@ import { VirtualizedMediaGrid, VirtualizedMediaList } from "./mediaCenter/Virtua
 import { EditMetadataModal } from "./mediaCenter/EditMetadataModal";
 import { DeleteMediaModal } from "./mediaCenter/DeleteMediaModal";
 import { SeriesDetailView } from "./mediaCenter/SeriesDetailView";
-import { ProceduralPoster } from "./mediaCenter/ProceduralPoster";
 import { CollectionsView } from "./mediaCenter/CollectionsView";
+import { SeriesCard } from "./mediaCenter/SeriesCard";
+import { HubView } from "./mediaCenter/HubView";
+import { MusicView } from "./mediaCenter/MusicView";
+import { FoldersView } from "./mediaCenter/FoldersView";
+import {
+  MediaCenterTab,
+  WatchFilter,
+  ResolutionFilter,
+  SortOption,
+  SeriesGroupItem,
+  MEDIA_SORT_OPTIONS,
+  formatDuration,
+  formatBytes,
+} from "./mediaCenter/mediaCenterUtils";
 import {
   LibraryCardContextMenu,
   LibraryContextMenuState,
@@ -80,270 +83,7 @@ const WatchReportDashboard = lazy(() =>
 );
 import { normalizeSeriesKey } from "../utils/mediaTitle";
 import { pickPosterItem } from "../utils/mediaPoster";
-import { useResolvedPoster } from "../hooks/useResolvedPoster";
-import { SelectDropdown, SelectDropdownOption } from "./common/SelectDropdown";
-
-type MediaCenterTab = "hub" | "movies" | "series" | "music" | "collections" | "all" | "favorites" | "duplicates" | "reports" | "folders";
-type WatchFilter = "all" | "in_progress" | "unwatched" | "watched";
-type ResolutionFilter = "all" | "4k" | "1080p" | "720p" | "sd";
-type SortOption = "recent" | "title" | "year" | "duration" | "size";
-
-const MEDIA_SORT_OPTIONS: SelectDropdownOption<SortOption>[] = [
-  { value: "recent", label: "Recently Added", desc: "Newest items added to library first" },
-  { value: "title", label: "Title (A – Z)", desc: "Alphabetical by title" },
-  { value: "year", label: "Release Year", desc: "Newest release year first" },
-  { value: "duration", label: "Duration", desc: "Longest playback runtime first" },
-  { value: "size", label: "File Size", desc: "Largest files first (helpful for freeing space)" },
-];
-
-const RECENT_LIMIT_OPTIONS: SelectDropdownOption<number>[] = [
-  { value: 6, label: "Show 6 items", shortLabel: "Show 6" },
-  { value: 12, label: "Show 12 items", shortLabel: "Show 12" },
-  { value: 24, label: "Show 24 items", shortLabel: "Show 24" },
-  { value: 48, label: "Show 48 items", shortLabel: "Show 48" },
-];
-
-function formatDuration(seconds?: number): string {
-  if (!seconds || isNaN(seconds) || seconds <= 0) return "--:--";
-  const total = Math.floor(seconds);
-  const hrs = Math.floor(total / 3600);
-  const mins = Math.floor((total % 3600) / 60);
-  const secs = total % 60;
-  if (hrs > 0) {
-    return `${hrs}h ${mins}m`;
-  }
-  return `${mins}:${secs.toString().padStart(2, "0")}`;
-}
-
-function formatBytes(bytes?: number): string {
-  if (!bytes || bytes <= 0) return "";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let val = bytes;
-  let idx = 0;
-  while (val >= 1024 && idx < units.length - 1) {
-    val /= 1024;
-    idx++;
-  }
-  return `${val.toFixed(idx === 0 ? 0 : 1)} ${units[idx]}`;
-}
-
-function formatRelativeTime(dateStr?: string): string | undefined {
-  if (!dateStr) return undefined;
-  try {
-    const date = new Date(dateStr);
-    const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
-    if (isNaN(diffMs)) return undefined;
-    const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffHours < 1) return "JUST IN";
-    if (diffHours < 24) return `${diffHours}H AGO`;
-    if (diffDays === 1) return "YESTERDAY";
-    if (diffDays < 7) return `${diffDays}D AGO`;
-    return date.toLocaleDateString(undefined, { month: "short", day: "numeric" }).toUpperCase();
-  } catch {
-    return undefined;
-  }
-}
-
-interface SeriesGroupItem {
-  seriesKey: string;
-  seriesName: string;
-  sampleItem: LibraryItem;
-  poster?: string;
-  seasonsCount: number;
-  episodesCount: number;
-  watchedCount: number;
-  progressPercent: number;
-}
-
-function SeriesCard({
-  group,
-  onClick,
-  onCoverChange,
-  onEdit,
-  onDelete,
-  onContextMenu,
-  viewFormat = "poster",
-}: {
-  group: SeriesGroupItem;
-  onClick: () => void;
-  onCoverChange?: (group: SeriesGroupItem) => void;
-  onEdit?: (group: SeriesGroupItem) => void;
-  onDelete?: (item: LibraryItem) => void;
-  onContextMenu?: (item: LibraryItem, x: number, y: number) => void;
-  viewFormat?: "poster" | "widescreen";
-}) {
-  const { accentColor } = useThemeStore();
-  const [isVisible, setIsVisible] = useState(false);
-  const cardRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const el = cardRef.current;
-    if (!el) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0]?.isIntersecting) {
-          setIsVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "250px" },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const [thumbSrc, setThumbSrc] = useResolvedPoster(
-    group.poster,
-    group.sampleItem.file_path,
-    isVisible,
-  );
-  const isWidescreen = viewFormat === "widescreen";
-
-  return (
-    <div
-      ref={cardRef}
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if (e.target !== e.currentTarget) return;
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onClick();
-        }
-      }}
-      onContextMenu={(e) => {
-        if (!onContextMenu) return;
-        e.preventDefault();
-        e.stopPropagation();
-        onContextMenu(group.sampleItem, e.clientX, e.clientY);
-      }}
-      onClick={onClick}
-      className="group relative flex flex-col rounded-xl bg-neutral-900/50 hover:bg-neutral-900/85 border border-white/[0.08] hover:border-white/[0.2] transition-colors duration-150 overflow-hidden cursor-pointer shadow-xs focus:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-    >
-      {/* Show Poster Container */}
-      <div
-        className={`relative w-full overflow-hidden bg-neutral-900 ${
-          isWidescreen ? "aspect-video" : "aspect-[2/3]"
-        }`}
-      >
-        {thumbSrc ? (
-          <>
-            <img
-              src={thumbSrc}
-              alt=""
-              aria-hidden="true"
-              className="absolute inset-0 w-full h-full object-cover blur-xl opacity-45 scale-125 pointer-events-none"
-            />
-            <img
-              src={thumbSrc}
-              alt={group.seriesName}
-              className="relative w-full h-full object-contain drop-shadow-md"
-              loading="lazy"
-              onError={() => setThumbSrc(null)}
-            />
-          </>
-        ) : (
-          <ProceduralPoster
-            title={group.seriesName}
-            category="series"
-            year={group.sampleItem.year}
-            aspectRatio={isWidescreen ? "video" : "poster"}
-          />
-        )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/30 pointer-events-none" />
-
-        {/* Top Badges & Cover Change Buttons */}
-        <div className="absolute top-2.5 inset-x-2.5 flex items-center justify-between z-10 pointer-events-none">
-          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-black/80 text-neutral-300 border border-white/10">
-            {group.seasonsCount} {group.seasonsCount === 1 ? "Season" : "Seasons"}
-          </span>
-          <div className="flex items-center gap-1">
-            {group.watchedCount === group.episodesCount && (
-              <span className="flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-950/90 text-emerald-400 border border-emerald-500/40">
-                <CheckCircle2 className="w-3 h-3" />
-              </span>
-            )}
-            {onCoverChange && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCoverChange(group);
-                }}
-                className="pointer-events-auto opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 p-1.5 rounded-lg bg-black/85 hover:bg-white/20 text-neutral-300 hover:text-white border border-white/15 transition cursor-pointer shadow-lg"
-                title="Change TV Series Cover Artwork"
-              >
-                <Camera className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {onEdit && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onEdit(group);
-                }}
-                className="pointer-events-auto opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 p-1.5 rounded-lg bg-black/85 hover:bg-white/20 text-neutral-300 hover:text-white border border-white/15 transition cursor-pointer shadow-lg"
-                title="Edit TV Series Details"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-              </button>
-            )}
-            {onDelete && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onDelete(group.sampleItem);
-                }}
-                className="pointer-events-auto opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 p-1.5 rounded-lg bg-black/85 hover:bg-rose-500/20 text-neutral-300 hover:text-rose-400 border border-white/15 transition cursor-pointer shadow-lg"
-                title="Delete Series File..."
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Hover Lower Overlay: View Episodes Capsule */}
-        <div className="absolute inset-0 flex items-end justify-center pb-5 opacity-0 group-hover:opacity-100 transition-opacity duration-300 z-20 pointer-events-none">
-          <div className="px-3.5 py-1.5 rounded-full bg-neutral-950/90 border border-white/20 hover:border-white/40 text-neutral-200 hover:text-white font-medium text-xs flex items-center gap-1.5 shadow-lg transition duration-150 pointer-events-auto">
-            <Layers className="w-3.5 h-3.5 text-neutral-400" />
-            <span>View Episodes</span>
-            <span className="text-neutral-500">•</span>
-            <span style={{ color: accentColor }} className="font-mono font-bold">
-              {group.episodesCount}
-            </span>
-            <ChevronRight className="w-3.5 h-3.5 text-neutral-400" />
-          </div>
-        </div>
-
-        {/* Progress Bar */}
-        <div className="absolute bottom-0 inset-x-0 h-1 bg-white/20 overflow-hidden z-10">
-          <div
-            style={{ width: `${group.progressPercent}%`, backgroundColor: accentColor }}
-            className="h-full transition-all duration-500"
-          />
-        </div>
-      </div>
-
-      {/* Show Meta */}
-      <div className="p-3.5 flex flex-col justify-between gap-1 flex-1">
-        <h4 className="text-xs font-bold text-white group-hover:text-neutral-100 line-clamp-1">
-          {group.seriesName}
-        </h4>
-        <div className="flex items-center justify-between text-[10px] text-neutral-500 font-mono pt-1 border-t border-white/5">
-          <span>{group.episodesCount} episodes</span>
-          <span style={{ color: accentColor }}>
-            {group.watchedCount}/{group.episodesCount} watched
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
+import { SelectDropdown } from "./common/SelectDropdown";
 
 export function MediaLibraryModal() {
   const { isLibraryOpen, toggleLibraryModal, toggleSettingsModal, openFile, addToPlaylist, showOSD, autoBatterySaver, isOnBattery } = usePlayerStore();
@@ -904,11 +644,6 @@ export function MediaLibraryModal() {
     if (items.length > 0) return items[0];
     return null;
   }, [continueWatchingItems, movies, items]);
-
-  const [spotlightThumb, setSpotlightThumb] = useResolvedPoster(
-    spotlightItem?.custom_poster,
-    spotlightItem?.file_path,
-  );
 
   // Handler to pick cover image for an entire TV series
   const handlePickSeriesCover = async (group: SeriesGroupItem) => {
@@ -1924,737 +1659,67 @@ export function MediaLibraryModal() {
             onRefreshData={loadData}
           />
         ) : activeTab === "hub" ? (
-          /* TAB 1: MEDIA HUB / DASHBOARD */
-          <div className="flex-1 overflow-y-auto px-6 py-6 space-y-8">
-            {/* HERO SPOTLIGHT BANNER */}
-            {spotlightItem && (
-              <div className="relative rounded-3xl overflow-hidden border border-white/10 bg-gradient-to-r from-neutral-950 via-neutral-900/90 to-neutral-950 p-4 sm:p-6 lg:p-7 flex flex-row items-center gap-4 sm:gap-6 shadow-2xl">
-                
-
-                {/* Cinematic Ambient Backdrop from spotlight artwork */}
-                {spotlightThumb && (
-                  <div className="absolute right-0 top-0 bottom-0 w-3/4 sm:w-1/2 overflow-hidden pointer-events-none opacity-20">
-                    <img src={spotlightThumb} alt="" className="w-full h-full object-cover blur-2xl scale-125" />
-                    <div className="absolute inset-0 bg-gradient-to-l from-transparent via-neutral-950/70 to-neutral-950" />
-                  </div>
-                )}
-
-                {/* Backdrop / Poster image */}
-                <div
-                  className={`relative rounded-2xl overflow-hidden bg-neutral-950 shrink-0 shadow-2xl border border-white/10 group ${
-                    cardFormat === "widescreen"
-                      ? "aspect-video w-44 sm:w-56 md:w-64 lg:w-72 xl:w-80"
-                      : "aspect-[2/3] w-28 sm:w-36 md:w-44"
-                  }`}
-                >
-                  {spotlightThumb ? (
-                    <>
-                      <img
-                        src={spotlightThumb}
-                        alt=""
-                        aria-hidden="true"
-                        className="absolute inset-0 w-full h-full object-cover blur-xl opacity-45 scale-125 pointer-events-none"
-                      />
-                      <img
-                        src={spotlightThumb}
-                        alt={spotlightItem.title}
-                        className="relative w-full h-full object-contain drop-shadow-md"
-                        onError={() => setSpotlightThumb(null)}
-                      />
-                    </>
-                  ) : (
-                    <ProceduralPoster
-                      title={spotlightItem.series_name || spotlightItem.title}
-                      category={spotlightItem.category || (spotlightItem.media_type === "audio" ? "music" : "movie")}
-                      year={spotlightItem.year}
-                      aspectRatio={cardFormat === "widescreen" ? "video" : "poster"}
-                    />
-                  )}
-                </div>
-
-                {/* Spotlight details */}
-                <div className="flex-1 flex flex-col justify-between space-y-3 z-10 w-full min-w-0">
-                  <div>
-                    <div className="flex items-center gap-2 mb-1.5 flex-wrap">
-                      <span
-                        style={{ backgroundColor: accentColor, color: accentText, borderColor: accentColor,  }}
-                        className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-wider uppercase border flex items-center gap-1.5"
-                      >
-                        <span className="w-1.5 h-1.5 rounded-full bg-current " />
-                        {spotlightItem.resume_position && spotlightItem.resume_position > 10 ? "Resume Watching" : "Featured Spotlight"}
-                      </span>
-                      {spotlightItem.series_name && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/10 text-neutral-300">
-                          TV SERIES
-                        </span>
-                      )}
-                      {spotlightItem.year && (
-                        <span className="text-[11px] text-neutral-500 font-mono">
-                          {spotlightItem.year}
-                        </span>
-                      )}
-                    </div>
-
-                    <h1 className="text-lg sm:text-xl md:text-2xl font-black text-white tracking-tight break-words line-clamp-2">
-                      {spotlightItem.series_name ? `${spotlightItem.series_name}: ${spotlightItem.title}` : spotlightItem.title}
-                    </h1>
-
-                    <p className="text-xs text-neutral-400 font-mono mt-1 break-words">
-                      {spotlightItem.season_number && spotlightItem.episode_number
-                        ? `Season ${spotlightItem.season_number} • Episode ${spotlightItem.episode_number} • `
-                        : ""}
-                      {formatDuration(spotlightItem.duration)} • {formatBytes(spotlightItem.file_size)}
-                    </p>
-                  </div>
-
-                  {/* Progress bar if in progress */}
-                  {spotlightItem.resume_position && spotlightItem.resume_position > 10 && spotlightItem.duration ? (
-                    <div className="space-y-1 max-w-md">
-                      <div className="flex items-center justify-between text-[11px] font-mono text-neutral-400">
-                        <span>
-                          {Math.round((spotlightItem.resume_position / spotlightItem.duration) * 100)}% watched
-                        </span>
-                        <span>
-                          {formatDuration(spotlightItem.duration - spotlightItem.resume_position)} left
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full bg-white/10 rounded-full overflow-hidden">
-                        <div
-                          style={{
-                            width: `${Math.min(100, (spotlightItem.resume_position / spotlightItem.duration) * 100)}%`,
-                            backgroundColor: accentColor,
-                          }}
-                          className="h-full rounded-full transition-all"
-                        />
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {/* Play actions */}
-                  <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
-                    <button
-                      onClick={() => handlePlayMediaWithAutoQueue(spotlightItem)}
-                      style={{
-                        backgroundColor: accentColor,
-                        color: accentText,
-                        }}
-                      className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs transition hover:brightness-110 active:scale-95 cursor-pointer shadow-lg shrink-0"
-                    >
-                      <Play className="w-4 h-4 fill-current" />
-                      <span>
-                        {spotlightItem.resume_position && spotlightItem.resume_position > 10 ? "Resume Playing" : "Play Now"}
-                      </span>
-                    </button>
-
-                    <button
-                      onClick={() => handleQueueItem(spotlightItem.file_path)}
-                      className="px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-semibold text-white transition cursor-pointer shrink-0"
-                    >
-                      Add to Queue
-                    </button>
-
-                    <button
-                      onClick={() => setEditingItem(spotlightItem)}
-                      className="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-neutral-400 hover:text-white transition cursor-pointer shrink-0"
-                      title="Edit Details"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Quick Interactive Metric Cards */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setWatchFilter("all");
-                  setActiveTab("movies");
-                }}
-                className="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/5 hover:border-white/15 transition flex flex-col justify-between text-left group cursor-pointer shadow-sm hover:shadow-md"
-              >
-                <div className="flex items-center justify-between text-neutral-400">
-                  <span className="text-[11px] font-mono uppercase tracking-wider">Movies</span>
-                  <Film className="w-4 h-4 text-neutral-500 group-hover:text-white transition" />
-                </div>
-                <div className="mt-2 flex items-baseline justify-between">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-black text-white">{movies.length}</span>
-                    <span className="text-xs text-neutral-500 font-mono">
-                      titles ({Math.round(totalDurationSeconds / 3600)}h)
-                    </span>
-                  </div>
-                  <span className="text-[10px] text-neutral-500 group-hover:text-neutral-300 font-mono transition">Browse →</span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("series")}
-                className="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/5 hover:border-white/15 transition flex flex-col justify-between text-left group cursor-pointer shadow-sm hover:shadow-md"
-              >
-                <div className="flex items-center justify-between text-neutral-400">
-                  <span className="text-[11px] font-mono uppercase tracking-wider">TV Series</span>
-                  <Tv className="w-4 h-4 text-neutral-500 group-hover:text-white transition" />
-                </div>
-                <div className="mt-2 flex items-baseline justify-between">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-black text-white">{seriesCount}</span>
-                    <span className="text-xs text-neutral-500 font-mono">shows</span>
-                  </div>
-                  <span className="text-[10px] text-neutral-500 group-hover:text-neutral-300 font-mono transition">Browse →</span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  setWatchFilter("in_progress");
-                  setActiveTab("movies");
-                }}
-                className="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/5 hover:border-white/15 transition flex flex-col justify-between text-left group cursor-pointer shadow-sm hover:shadow-md"
-              >
-                <div className="flex items-center justify-between text-neutral-400">
-                  <span className="text-[11px] font-mono uppercase tracking-wider">In Progress</span>
-                  <Clock className="w-4 h-4 text-neutral-500 group-hover:text-white transition" />
-                </div>
-                <div className="mt-2 flex items-baseline justify-between">
-                  <div className="flex items-baseline gap-2">
-                    <span style={{ color: accentColor }} className="text-2xl font-black">
-                      {continueWatchingItems.length}
-                    </span>
-                    <span className="text-xs text-neutral-500 font-mono">active</span>
-                  </div>
-                  <span className="text-[10px] text-neutral-500 group-hover:text-neutral-300 font-mono transition">Resume →</span>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("favorites")}
-                className="p-4 rounded-2xl bg-white/[0.03] hover:bg-white/[0.07] border border-white/5 hover:border-white/15 transition flex flex-col justify-between text-left group cursor-pointer shadow-sm hover:shadow-md"
-              >
-                <div className="flex items-center justify-between text-neutral-400">
-                  <span className="text-[11px] font-mono uppercase tracking-wider">Favorites</span>
-                  <Heart className="w-4 h-4 text-rose-400/80 group-hover:text-rose-400 transition" />
-                </div>
-                <div className="mt-2 flex items-baseline justify-between">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-2xl font-black text-white">{favorites.length}</span>
-                    <span className="text-xs text-neutral-500 font-mono">saved</span>
-                  </div>
-                  <span className="text-[10px] text-neutral-500 group-hover:text-neutral-300 font-mono transition">View →</span>
-                </div>
-              </button>
-            </div>
-
-            {/* UP NEXT / NEXT EPISODE ROW */}
-            {nextUpEpisodes.length > 0 && (
-              <section className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Flame className="w-4 h-4" style={{ color: accentColor }} />
-                    <h2 className="text-sm font-bold tracking-wide uppercase">Up Next in Your Shows</h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("series")}
-                    className="text-xs text-neutral-400 hover:text-white transition flex items-center gap-1 font-mono"
-                  >
-                    <span>All Series</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {nextUpEpisodes.map(({ episode }) => (
-                    <MediaCard
-                      key={episode.file_path}
-                      item={episode}
-                      viewFormat="widescreen"
-                      badge="UP NEXT"
-                      onPlay={() => handlePlayMediaWithAutoQueue(episode)}
-                      onQueue={handleQueueItem}
-                      onEdit={(it) => setEditingItem(it)}
-                      onToggleFavorite={handleToggleFavorite}
-                      onToggleWatched={handleToggleWatched}
-                      onContextMenu={handleOpenContextMenu}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* CONTINUE WATCHING ROW */}
-            {continueWatchingItems.length > 1 && (
-              <section className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Clock className="w-4 h-4" style={{ color: accentColor }} />
-                    <h2 className="text-sm font-bold tracking-wide uppercase">Continue Watching</h2>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/10 text-neutral-300">
-                      {continueWatchingItems.length}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {continueWatchingItems.slice(1, 5).map((item) => (
-                    <MediaCard
-                      key={item.file_path}
-                      item={item}
-                      viewFormat="widescreen"
-                      onDelete={setDeletingItem}
-                      badge="RESUME"
-                      onPlay={() => handlePlayMediaWithAutoQueue(item)}
-                      onQueue={handleQueueItem}
-                      onEdit={(it) => setEditingItem(it)}
-                      onToggleFavorite={handleToggleFavorite}
-                      onToggleWatched={handleToggleWatched}
-                      onContextMenu={handleOpenContextMenu}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* TV SERIES ROW ON HUB */}
-            {seriesGroups.length > 0 && (
-              <section className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Tv className="w-4 h-4" style={{ color: accentColor }} />
-                    <h2 className="text-sm font-bold tracking-wide uppercase">Your TV Series</h2>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/10 text-neutral-300">
-                      {seriesCount}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("series")}
-                    className="text-xs text-neutral-400 hover:text-white transition flex items-center gap-1 font-mono"
-                  >
-                    <span>View All Shows</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div
-                  className={`grid gap-4 ${
-                    cardFormat === "widescreen"
-                      ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
-                      : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5"
-                  }`}
-                >
-                  {seriesGroups.slice(0, 5).map((group) => (
-                    <SeriesCard
-                      key={group.seriesKey || group.seriesName}
-                      group={group}
-                      viewFormat={cardFormat}
-                      onClick={() => setInspectingSeriesName(group.seriesName)}
-                      onCoverChange={handlePickSeriesCover}
-                      onEdit={() => {
-                      setEditingSeriesInfo({
-                        seriesName: group.seriesName,
-                        sampleItem: group.sampleItem,
-                        episodesCount: group.episodesCount,
-                      });
-                      setEditingItem(group.sampleItem);
-                    }}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* RECENTLY ADDED SHELF (UPGRADED) */}
-            <section className="space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-1 border-b border-white/5">
-                <div className="flex items-center gap-2">
-                  <History className="w-4 h-4" style={{ color: accentColor }} />
-                  <h2 className="text-sm font-bold tracking-wide uppercase">Recently Added to Library</h2>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/10 text-neutral-300">
-                    {recentlyAddedFiltered.length}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {/* Category Filter Pills */}
-                  <div className="flex items-center bg-white/5 rounded-xl p-0.5 border border-white/5 text-[11px]">
-                    {[
-                      { id: "all", label: "All" },
-                      { id: "movie", label: "Movies" },
-                      { id: "series", label: "Episodes" },
-                      { id: "audio", label: "Music" },
-                    ].map((f) => (
-                      <button
-                        key={f.id}
-                        type="button"
-                        onClick={() => setRecentFilter(f.id as any)}
-                        style={
-                          recentFilter === f.id
-                            ? { backgroundColor: accentColor, color: accentText }
-                            : {}
-                        }
-                        className={`px-2.5 py-1 rounded-lg font-semibold transition cursor-pointer ${
-                          recentFilter === f.id
-                            ? "shadow-sm font-bold"
-                            : "text-neutral-400 hover:text-white"
-                        }`}
-                      >
-                        {f.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Limit Selector */}
-                  <SelectDropdown<number>
-                    value={recentLimit}
-                    onChange={setRecentLimit}
-                    options={RECENT_LIMIT_OPTIONS}
-                    size="xs"
-                    width="w-40"
-                  />
-                </div>
-              </div>
-
-              {recentlyAddedFiltered.length === 0 ? (
-                <div className="py-8 text-center text-xs text-neutral-500 font-mono">
-                  No recently added items found in this category.
-                </div>
-              ) : (
-                <div
-                  className={`grid gap-3.5 ${
-                    cardFormat === "widescreen"
-                      ? "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4"
-                      : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6"
-                  }`}
-                >
-                  {recentlyAddedFiltered.map((item) => (
-                    <MediaCard
-                      key={item.file_path}
-                      item={item}
-                      viewFormat={cardFormat}
-                      onDelete={setDeletingItem}
-                      badge={formatRelativeTime(item.added_at)}
-                      onPlay={() => handlePlayMediaWithAutoQueue(item)}
-                      onQueue={handleQueueItem}
-                      onEdit={(it) => setEditingItem(it)}
-                      onToggleFavorite={handleToggleFavorite}
-                      onToggleWatched={handleToggleWatched}
-                      onContextMenu={handleOpenContextMenu}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* TOP FAVORITES ON HUB */}
-            {items.some((i) => i.is_favorite) && (
-              <section className="space-y-3">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Heart className="w-4 h-4 text-rose-400" />
-                    <h2 className="text-sm font-bold tracking-wide uppercase">Your Favorites</h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab("favorites")}
-                    className="text-xs text-neutral-400 hover:text-white transition flex items-center gap-1 font-mono"
-                  >
-                    <span>View All Favorites</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3.5">
-                  {items
-                    .filter((i) => i.is_favorite)
-                    .slice(0, 6)
-                    .map((item) => (
-                      <MediaCard
-                        key={item.file_path}
-                        item={item}
-                        viewFormat="poster"
-                        onDelete={setDeletingItem}
-                        onPlay={() => handlePlayMediaWithAutoQueue(item)}
-                        onQueue={handleQueueItem}
-                        onEdit={(it) => setEditingItem(it)}
-                        onToggleFavorite={handleToggleFavorite}
-                        onToggleWatched={handleToggleWatched}
-                        onContextMenu={handleOpenContextMenu}
-                      />
-                    ))}
-                </div>
-              </section>
-            )}
-          </div>
+          <HubView
+            spotlightItem={spotlightItem}
+            cardFormat={cardFormat}
+            moviesCount={movies.length}
+            totalDurationSeconds={totalDurationSeconds}
+            seriesCount={seriesCount}
+            continueWatchingItems={continueWatchingItems}
+            favoritesCount={favorites.length}
+            nextUpEpisodes={nextUpEpisodes}
+            seriesGroups={seriesGroups}
+            recentlyAddedFiltered={recentlyAddedFiltered}
+            recentFilter={recentFilter}
+            setRecentFilter={setRecentFilter}
+            recentLimit={recentLimit}
+            setRecentLimit={setRecentLimit}
+            items={items}
+            favorites={favorites}
+            setActiveTab={setActiveTab}
+            setWatchFilter={setWatchFilter}
+            setInspectingSeriesName={setInspectingSeriesName}
+            setEditingItem={setEditingItem}
+            setEditingSeriesInfo={setEditingSeriesInfo}
+            setDeletingItem={setDeletingItem}
+            handlePlayMediaWithAutoQueue={handlePlayMediaWithAutoQueue}
+            handleQueueItem={handleQueueItem}
+            handleToggleFavorite={handleToggleFavorite}
+            handleToggleWatched={handleToggleWatched}
+            handleOpenContextMenu={handleOpenContextMenu}
+            handlePickSeriesCover={handlePickSeriesCover}
+          />
         ) : activeTab === "music" ? (
-          /* TAB: MUSIC */
-          <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-4 space-y-4 relative">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-white/5">
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="flex items-center gap-1 p-0.5 rounded-xl bg-white/5 border border-white/10">
-                  {(
-                    [
-                      { id: "artists", label: "Artists & Albums" },
-                      { id: "tracks", label: "All Tracks" },
-                    ] as const
-                  ).map((mode) => (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      onClick={() => {
-                        setMusicGroupMode(mode.id);
-                        setInspectingArtistKey(null);
-                      }}
-                      style={
-                        musicGroupMode === mode.id
-                          ? { backgroundColor: accentColor, color: accentText }
-                          : undefined
-                      }
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                        musicGroupMode === mode.id
-                          ? "shadow-sm"
-                          : "text-neutral-400 hover:text-white"
-                      }`}
-                    >
-                      {mode.label}
-                    </button>
-                  ))}
-                </div>
-
-                {[
-                  { id: "all", label: "All" },
-                  { id: "unwatched", label: "Unplayed" },
-                  { id: "watched", label: "Played" },
-                ].map((f) => (
-                  <button
-                    key={f.id}
-                    onClick={() => setWatchFilter(f.id as WatchFilter)}
-                    style={
-                      watchFilter === f.id
-                        ? { backgroundColor: accentColor, borderColor: accentColor, color: accentText, }
-                        : {}
-                    }
-                    className={`px-3 py-1 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                      watchFilter === f.id
-                        ? "shadow-sm font-bold"
-                        : "bg-white/5 border-transparent text-neutral-400 hover:text-white"
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
-              </div>
-
-              <SelectDropdown<SortOption>
-                value={sortBy}
-                onChange={setSortBy}
-                options={MEDIA_SORT_OPTIONS}
-                label="Sort by:"
-                icon={<ArrowUpDown className="w-3.5 h-3.5" />}
-                menuHeader="Sort Music By"
-                width="w-56"
-              />
-            </div>
-
-            {filteredMusic.length === 0 ? (
-              <div className="py-20 flex flex-col items-center justify-center text-center space-y-2">
-                <Music className="w-10 h-10 text-neutral-600" />
-                <p className="text-sm font-bold text-neutral-300">No music found</p>
-                <p className="text-xs text-neutral-500">
-                  Add a folder containing audio files (mp3, flac, wav, m4a) to see them here.
-                </p>
-              </div>
-            ) : musicGroupMode === "artists" && inspectingArtist ? (
-              <div className="space-y-5">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setInspectingArtistKey(null)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-200 cursor-pointer transition"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>All Artists</span>
-                    </button>
-                    <div>
-                      <h3 className="text-lg font-bold text-white">{inspectingArtist.artist}</h3>
-                      <p className="text-xs text-neutral-400">
-                        {inspectingArtist.albums.length} album(s) • {inspectingArtist.tracks.length} track(s)
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (inspectingArtist.tracks.length === 0) return;
-                      void openFile(inspectingArtist.tracks[0].file_path, {
-                        clearQueue: true,
-                        queueEpisodes: inspectingArtist.tracks.slice(1).map((t) => t.file_path),
-                      });
-                      toggleLibraryModal(false);
-                    }}
-                    style={{ backgroundColor: accentColor, color: accentText }}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold hover:brightness-110 transition cursor-pointer"
-                  >
-                    <Play className="w-3.5 h-3.5 fill-current" />
-                    <span>Play All</span>
-                  </button>
-                </div>
-
-                {inspectingArtist.albums.map((alb) => (
-                  <div key={alb.album} className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 space-y-2.5">
-                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
-                      <div className="flex items-center gap-2">
-                        <Disc3 className="w-4 h-4" style={{ color: accentColor }} />
-                        <span className="text-sm font-bold text-white">{alb.album}</span>
-                        <span className="text-xs text-neutral-500 font-mono">
-                          ({alb.tracks.length} tracks)
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (alb.tracks.length === 0) return;
-                          void openFile(alb.tracks[0].file_path, {
-                            clearQueue: true,
-                            queueEpisodes: alb.tracks.slice(1).map((t) => t.file_path),
-                          });
-                          toggleLibraryModal(false);
-                        }}
-                        className="text-xs font-semibold text-neutral-300 hover:text-white px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 transition cursor-pointer"
-                      >
-                        Play Album
-                      </button>
-                    </div>
-                    <div className="divide-y divide-white/5">
-                      {alb.tracks.map((track, idx) => (
-                        <div
-                          key={track.file_path}
-                          onClick={() => handlePlayItem(track.file_path)}
-                          onContextMenu={(e) => {
-                            e.preventDefault();
-                            handleOpenContextMenu(track, e.clientX, e.clientY);
-                          }}
-                          className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-white/5 cursor-pointer transition group"
-                        >
-                          <div className="flex items-center gap-3 min-w-0">
-                            <span className="text-xs font-mono text-neutral-500 w-5 text-right shrink-0">
-                              {idx + 1}
-                            </span>
-                            <span className="text-xs font-medium text-neutral-200 group-hover:text-white truncate">
-                              {track.title}
-                            </span>
-                          </div>
-                          <span className="text-xs font-mono text-neutral-500 shrink-0">
-                            {track.duration ? formatDuration(track.duration) : "--:--"}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : musicGroupMode === "artists" ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                {musicArtists.map((artist) => (
-                  <button
-                    key={artist.key}
-                    type="button"
-                    onClick={() => setInspectingArtistKey(artist.key)}
-                    className="group text-left rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-white/20 p-4 transition flex flex-col gap-3 cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div
-                        className="w-11 h-11 rounded-xl flex items-center justify-center border border-white/10 bg-neutral-900"
-                        style={{ color: accentColor }}
-                      >
-                        <Disc3 className="w-5 h-5" />
-                      </div>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-neutral-300">
-                        {artist.albums.length} album{artist.albums.length === 1 ? "" : "s"}
-                      </span>
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-bold text-white truncate group-hover:brightness-110">
-                        {artist.artist}
-                      </h3>
-                      <p className="text-xs text-neutral-400 mt-0.5">
-                        {artist.tracks.length} track{artist.tracks.length === 1 ? "" : "s"} •{" "}
-                        {formatDuration(artist.totalDuration)}
-                      </p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            ) : viewMode === "grid" ? (
-              <VirtualizedMediaGrid
-                items={filteredMusic}
-                scrollRef={scrollRef}
-                getKey={(track) => track.file_path}
-                cardFormat={cardFormat}
-                rowEstimate={180}
-                renderItem={(track) => (
-                  <MediaCard
-                    item={track}
-                    viewFormat={cardFormat}
-                    onPlay={() => handlePlayItem(track.file_path)}
-                    onQueue={handleQueueItem}
-                    onEdit={(it) => setEditingItem(it)}
-                    onDelete={setDeletingItem}
-                    onToggleFavorite={handleToggleFavorite}
-                    onToggleWatched={handleToggleWatched}
-                    onContextMenu={handleOpenContextMenu}
-                  />
-                )}
-              />
-            ) : (
-              <VirtualizedMediaList
-                items={filteredMusic}
-                scrollRef={scrollRef}
-                getKey={(track) => track.file_path}
-                rowHeight={64}
-                renderItem={(track) => (
-                  <div
-                    onClick={() => handlePlayItem(track.file_path)}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      handleOpenContextMenu(track, e.clientX, e.clientY);
-                    }}
-                    className="flex items-center justify-between p-3 rounded-xl hover:bg-white/5 transition cursor-pointer group border-b border-white/5 last:border-b-0"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center text-neutral-400 shrink-0">
-                        <Music className="w-4 h-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <h4 className="text-xs font-bold text-white truncate">{track.title}</h4>
-                        <p className="text-[11px] text-neutral-500 font-mono truncate max-w-md">
-                          {track.file_name} • {formatDuration(track.duration)} • {formatBytes(track.file_size)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {track.is_watched && <CheckCircle2 className="w-4 h-4 text-emerald-400" />}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setEditingItem(track);
-                        }}
-                        className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/10"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                )}
-              />
-            )}
-          </div>
+          <MusicView
+            scrollRef={scrollRef}
+            musicGroupMode={musicGroupMode}
+            setMusicGroupMode={setMusicGroupMode}
+            inspectingArtist={inspectingArtist}
+            setInspectingArtistKey={setInspectingArtistKey}
+            musicArtists={musicArtists}
+            filteredMusic={filteredMusic}
+            watchFilter={watchFilter}
+            setWatchFilter={setWatchFilter}
+            sortBy={sortBy}
+            setSortBy={setSortBy}
+            viewMode={viewMode}
+            cardFormat={cardFormat}
+            onPlayItem={handlePlayItem}
+            onPlayTracks={(tracks) => {
+              if (tracks.length === 0) return;
+              void openFile(tracks[0].file_path, {
+                clearQueue: true,
+                queueEpisodes: tracks.slice(1).map((t) => t.file_path),
+              });
+              toggleLibraryModal(false);
+            }}
+            onQueueItem={handleQueueItem}
+            onEditItem={(it) => setEditingItem(it)}
+            onDeleteItem={setDeletingItem}
+            onToggleFavorite={handleToggleFavorite}
+            onToggleWatched={handleToggleWatched}
+            onOpenContextMenu={handleOpenContextMenu}
+          />
         ) : activeTab === "movies" ? (
           /* TAB 2: MOVIES */
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-4 space-y-4 relative">
@@ -3220,114 +2285,17 @@ export function MediaLibraryModal() {
             <WatchReportDashboard onPlayFile={handlePlayItem} onDeleteFile={setDeletingItem} />
           </Suspense>
         ) : (
-          /* TAB 7: FOLDERS & STORAGE */
-          <div className="flex-1 overflow-y-auto px-6 py-6 space-y-6 max-w-4xl mx-auto w-full">
-            <div className="flex items-center justify-between pb-3 border-b border-white/10">
-              <div>
-                <h2 className="text-sm font-bold text-white">Watched Folders</h2>
-                <p className="text-xs text-neutral-400">
-                  Folders monitored and scanned for movies, series, and music
-                </p>
-              </div>
-              <button
-                onClick={handleAddFolder}
-                style={{ backgroundColor: accentColor, color: accentText }}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold transition hover:brightness-110 active:scale-95 cursor-pointer"
-              >
-                <FolderPlus className="w-3.5 h-3.5" />
-                <span>Add Folder</span>
-              </button>
-            </div>
-
-            {/* Folder List */}
-            <div className="space-y-2.5">
-              {folders.map((folder) => (
-                <div
-                  key={folder.folder_path}
-                  className="flex items-center justify-between p-4 rounded-2xl bg-white/[0.03] border border-white/5 hover:border-white/10 transition"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-xl bg-white/5 flex items-center justify-center text-neutral-400 shrink-0">
-                      <Folder className="w-4 h-4" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs font-bold text-white truncate">
-                          {folder.folder_path.split(/[/\\]/).pop()}
-                        </span>
-                        {!folder.is_accessible && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-500/20 text-amber-400 border border-amber-500/30">
-                            Offline / Unplugged
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-[11px] text-neutral-500 font-mono truncate max-w-md">
-                        {folder.folder_path} • {folder.item_count} items
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button
-                      onClick={() => handleScanFolder(folder.folder_path)}
-                      disabled={isScanning || !folder.is_accessible}
-                      className="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white transition disabled:opacity-40"
-                      title="Rescan Folder"
-                    >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      onClick={() => handleRemoveFolder(folder.folder_path)}
-                      className="p-2 rounded-xl bg-white/5 hover:bg-rose-500/20 text-neutral-400 hover:text-rose-400 transition"
-                      title="Remove Folder from Library"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {/* Storage & Cache Management */}
-            <div className="pt-4 border-t border-white/10 space-y-3">
-              <h3 className="text-xs font-bold text-neutral-300 uppercase tracking-wider">
-                Storage & Cache Cleaners
-              </h3>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs font-bold text-white">Thumbnail Artwork Cache</span>
-                    <p className="text-[11px] text-neutral-400 font-mono mt-0.5">
-                      {cacheStats.count} cached images ({formatBytes(cacheStats.total_bytes)})
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleClearCache}
-                    disabled={isCleaningCache}
-                    className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white transition cursor-pointer"
-                  >
-                    Clear Cache
-                  </button>
-                </div>
-
-                <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/5 flex items-center justify-between">
-                  <div>
-                    <span className="text-xs font-bold text-white">Reconcile Missing Files</span>
-                    <p className="text-[11px] text-neutral-400 font-mono mt-0.5">
-                      Remove deleted files from database
-                    </p>
-                  </div>
-                  <button
-                    onClick={handleCleanMissing}
-                    className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-300 hover:text-white transition cursor-pointer"
-                  >
-                    Clean Missing
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
+          <FoldersView
+            folders={folders}
+            isScanning={isScanning}
+            cacheStats={cacheStats}
+            isCleaningCache={isCleaningCache}
+            onAddFolder={handleAddFolder}
+            onScanFolder={handleScanFolder}
+            onRemoveFolder={handleRemoveFolder}
+            onClearCache={handleClearCache}
+            onCleanMissing={handleCleanMissing}
+          />
         )}
       </main>
       </div>
