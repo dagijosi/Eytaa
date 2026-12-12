@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   Check,
   Eye,
-  Play,
   RotateCcw,
   Type,
   Layout,
@@ -14,12 +13,18 @@ import {
   Palette,
   CheckCircle2,
   Info,
+  Zap,
+  Sparkles,
+  Share2,
+  FileDown,
 } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   useThemeStore,
   ACCENT_PRESETS,
   COMPLETE_THEME_PRESETS,
 } from "../../stores/themeStore";
+import { AppearanceSandbox, type SandboxPreviewFocus } from "./AppearanceSandbox";
 
 interface AppearanceSettingsProps {
   [key: string]: any;
@@ -101,8 +106,13 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
     deleteCustomTheme,
     applyCustomTheme,
     exportThemeJson,
+    exportThemeShareCode,
     importThemeJson,
     ecoBlur,
+    motionPreset,
+    autoEcoOnBattery,
+    uiDensity,
+    uiSurfaceContrast,
     libraryDensity,
     libraryStartupTab,
     launchToLibrary,
@@ -116,7 +126,8 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
   } = useThemeStore();
 
   const [activeSubTab, setActiveSubTab] = useState<AppearanceSubTab>("themes");
-  const [previewFocus, setPreviewFocus] = useState<"both" | "subtitles" | "controls">("both");
+  const [previewFocus, setPreviewFocus] = useState<SandboxPreviewFocus>("player");
+  const [feelTestOpen, setFeelTestOpen] = useState(false);
   const [customAccentHex, setCustomAccentHex] = useState(accentColor);
   const [customSubHex, setCustomSubHex] = useState(subColor);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -124,19 +135,52 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
   const [newThemeName, setNewThemeName] = useState("");
   const [isImportingTheme, setIsImportingTheme] = useState(false);
   const [importJsonText, setImportJsonText] = useState("");
+  const [saveImportedAsPreset, setSaveImportedAsPreset] = useState(true);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3000);
   };
 
-  const handleExport = async () => {
+  const handleCopyShareCode = async (customThemeId?: string, label?: string) => {
     try {
-      const jsonStr = exportThemeJson();
-      await navigator.clipboard.writeText(jsonStr);
-      showToast("Theme copied to clipboard as JSON!");
+      const code = exportThemeShareCode(customThemeId);
+      await navigator.clipboard.writeText(code);
+      showToast(label ? `Share code for "${label}" copied!` : "Shareable theme code copied to clipboard!");
     } catch {
-      showToast("Theme exported.");
+      showToast("Failed to copy share code.");
+    }
+  };
+
+  const handleDownloadThemeFile = () => {
+    const jsonStr = exportThemeJson();
+    const blob = new Blob([jsonStr], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "eytaa-custom-theme.json";
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Downloaded eytaa-custom-theme.json!");
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const res = await importThemeJson(text, { saveAsPreset: saveImportedAsPreset });
+      if (res.ok) {
+        setIsImportingTheme(false);
+        setImportJsonText("");
+        showToast(res.name ? `Imported & applied "${res.name}"!` : "Theme file imported and applied!");
+      } else {
+        showToast("Invalid theme file format.");
+      }
+    } catch {
+      showToast("Could not read theme file.");
+    } finally {
+      e.target.value = "";
     }
   };
 
@@ -150,13 +194,13 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
 
   const handleImportSubmit = async () => {
     if (!importJsonText.trim()) return;
-    const success = await importThemeJson(importJsonText.trim());
-    if (success) {
+    const res = await importThemeJson(importJsonText.trim(), { saveAsPreset: saveImportedAsPreset });
+    if (res.ok) {
       setIsImportingTheme(false);
       setImportJsonText("");
-      showToast("Theme imported and applied!");
+      showToast(res.name ? `Imported & applied "${res.name}"!` : "Theme imported and applied!");
     } else {
-      showToast("Invalid theme JSON format.");
+      showToast("Invalid theme share code or JSON.");
     }
   };
 
@@ -178,207 +222,11 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
         </div>
       )}
 
-      {/* Live Interactive Sandbox Preview */}
-      <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-b from-white/[0.08] to-white/[0.02] border border-white/10 shadow-xl space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-400">
-          <span className="flex items-center gap-1.5 font-bold uppercase tracking-wider text-[11px] text-white">
-            <Eye className="w-3.5 h-3.5" style={{ color: accentColor }} />
-            Interactive Live Sandbox
-          </span>
-
-          {/* Quick Focus Toggle */}
-          <div className="flex items-center bg-black/40 border border-white/10 rounded-lg p-0.5 text-[10px] font-medium">
-            <button
-              onClick={() => setPreviewFocus("both")}
-              className={`px-2 py-0.5 rounded transition ${
-                previewFocus === "both"
-                  ? "bg-white/20 text-white font-bold"
-                  : "text-neutral-400 hover:text-white"
-              }`}
-            >
-              Full Player
-            </button>
-            <button
-              onClick={() => setPreviewFocus("subtitles")}
-              className={`px-2 py-0.5 rounded transition ${
-                previewFocus === "subtitles"
-                  ? "bg-white/20 text-white font-bold"
-                  : "text-neutral-400 hover:text-white"
-              }`}
-            >
-              Subtitles Focus
-            </button>
-            <button
-              onClick={() => setPreviewFocus("controls")}
-              className={`px-2 py-0.5 rounded transition ${
-                previewFocus === "controls"
-                  ? "bg-white/20 text-white font-bold"
-                  : "text-neutral-400 hover:text-white"
-              }`}
-            >
-              Controls Focus
-            </button>
-          </div>
-        </div>
-
-        {/* Mini Player Mockup Screen */}
-        <div
-          style={{
-            boxShadow: `0 8px 32px ${accentGlow}`,
-            borderRadius:
-              uiRounded === "sharp" ? "4px" : uiRounded === "pill" ? "20px" : "12px",
-          }}
-          className={`relative overflow-hidden border border-white/10 bg-gradient-to-b from-neutral-900 via-neutral-950 to-black p-3 flex flex-col justify-between select-none transition-all duration-300 ${
-            previewFocus === "subtitles" ? "h-40" : previewFocus === "controls" ? "h-36" : "h-48"
-          }`}
-        >
-          {/* Top Bar Mockup */}
-          {previewFocus !== "controls" && (
-            <div className="flex items-center justify-between text-[11px] z-10">
-              <div className="flex items-center gap-1.5 text-white font-medium">
-                <span
-                  style={{ backgroundColor: accentColor }}
-                  className="w-2 h-2 rounded-full inline-block"
-                />
-                <span className="truncate max-w-[220px]">Cyberpunk: Edgerunners — Episode 04</span>
-              </div>
-              <span className="text-[10px] font-mono text-neutral-400">1080p • 60fps</span>
-            </div>
-          )}
-
-          {/* Subtitles Center Display */}
-          {previewFocus !== "controls" && (
-            <div
-              className="text-center px-4 z-10 transition-all duration-200"
-              style={{
-                marginBottom: `${Math.round((subMarginY - 20) * 0.12)}px`,
-              }}
-            >
-              <span
-                style={{
-                  color: subColor,
-                  fontFamily: subFont,
-                  fontSize: `${Math.round(subSize * 0.26)}px`,
-                  fontWeight: subBold ? 700 : 400,
-                  fontStyle: subItalic ? "italic" : "normal",
-                  backgroundColor:
-                    subBgStyle === "box" ? "rgba(0,0,0,0.85)" : "transparent",
-                  padding: subBgStyle === "box" ? "3px 10px" : "0px",
-                  borderRadius: subBgStyle === "box" ? "6px" : "0px",
-                  textShadow:
-                    subBgStyle === "outline"
-                      ? `-1px -1px 0 ${subBorderColor}, 1px -1px 0 ${subBorderColor}, -1px 1px 0 ${subBorderColor}, 1px 1px 0 ${subBorderColor}, 0 2px 4px rgba(0,0,0,0.9)`
-                      : subBgStyle === "none"
-                      ? "0 2px 6px rgba(0,0,0,0.9)"
-                      : "none",
-                }}
-                className="tracking-wide inline-block max-w-[92%]"
-              >
-                &ldquo;I&apos;m going to take you to the moon.&rdquo;
-              </span>
-            </div>
-          )}
-
-          {/* Controls Bar Mockup */}
-          {previewFocus !== "subtitles" && (
-            <div
-              style={{
-                backgroundColor:
-                  glassStyle === "oled"
-                    ? "#000000"
-                    : `rgba(18,18,24,${glassOpacity ?? 0.85})`,
-                backdropFilter: `blur(${glassBlur ?? 16}px)`,
-                borderRadius:
-                  controlBarStyle === "dock"
-                    ? "0px"
-                    : uiRounded === "sharp"
-                    ? "2px"
-                    : uiRounded === "pill"
-                    ? "9999px"
-                    : "10px",
-                borderColor:
-                  glassBorder === "glow" ? accentColor : "rgba(255,255,255,0.12)",
-                boxShadow:
-                  glassBorder === "glow" ? `0 0 14px ${accentGlow}` : "none",
-              }}
-              className={`p-2 border flex flex-col gap-1.5 transition-all duration-300 z-10 ${
-                controlBarStyle === "dock"
-                  ? "-mx-3 -mb-3 rounded-none border-x-0 border-b-0"
-                  : controlBarStyle === "minimal"
-                  ? "py-1.5 mx-2"
-                  : ""
-              }`}
-            >
-              {/* Mini Scrubber Track */}
-              <div
-                className={`w-full bg-white/20 rounded-full overflow-hidden relative ${
-                  scrubberHeight === "slim"
-                    ? "h-0.5"
-                    : scrubberHeight === "bold"
-                    ? "h-2"
-                    : scrubberHeight === "chunky"
-                    ? "h-3"
-                    : "h-1"
-                }`}
-              >
-                {showChapterMarkers && (
-                  <>
-                    <div className="absolute left-[30%] top-0 bottom-0 w-0.5 bg-black/60 z-10" />
-                    <div className="absolute left-[65%] top-0 bottom-0 w-0.5 bg-black/60 z-10" />
-                  </>
-                )}
-                <div
-                  style={{
-                    width: "48%",
-                    backgroundColor: accentColor,
-                    boxShadow: scrubberGlow
-                      ? `0 0 ${Math.round(14 * (scrubberGlowIntensity ?? 0.6))}px ${accentGlow}`
-                      : "none",
-                  }}
-                  className="h-full rounded-full transition-all"
-                />
-              </div>
-
-              {/* Mini Buttons Ribbon */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div
-                    style={{
-                      backgroundColor: accentColor,
-                      color: accentText,
-                      boxShadow: `0 2px 10px ${accentGlow}`,
-                    }}
-                    className="w-5 h-5 rounded-full flex items-center justify-center font-bold"
-                  >
-                    <Play className="w-2.5 h-2.5 fill-current ml-0.5" />
-                  </div>
-                  <span className="text-[10px] font-mono text-neutral-300">11:42 / 24:18</span>
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <span
-                    style={{
-                      backgroundColor: accentColor,
-                      color: accentText,
-                      borderColor: accentColor,
-                      boxShadow: `0 2px 8px ${accentGlow}`,
-                    }}
-                    className="text-[9px] font-mono px-1.5 py-0.5 rounded border font-semibold"
-                  >
-                    1.00x
-                  </span>
-                  <span
-                    style={{ backgroundColor: accentColor, color: accentText }}
-                    className="text-[9px] font-bold px-1.5 py-0.5 rounded"
-                  >
-                    SUBS
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
+      {/* Live Interactive Sandbox Preview (Player + Library + Subtitles + Controls) */}
+      <AppearanceSandbox
+        previewFocus={previewFocus}
+        onChangeFocus={setPreviewFocus}
+      />
 
       {/* Segmented Section Navigator (Tab Pills) */}
       <div className="flex flex-wrap items-center p-1 bg-white/[0.04] border border-white/10 rounded-xl gap-1">
@@ -393,25 +241,38 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveSubTab(tab.id as AppearanceSubTab)}
+              onClick={() => {
+                const next = tab.id as AppearanceSubTab;
+                setActiveSubTab(next);
+                if (next === "library_hud") setPreviewFocus("library");
+                else if (next === "subtitles") setPreviewFocus("subtitles");
+                else if (next === "controls") setPreviewFocus("controls");
+                else setPreviewFocus("player");
+              }}
               style={
                 isActive
                   ? {
-                      backgroundColor: accentColor,
                       color: accentText,
-                      boxShadow: `0 2px 8px ${accentGlow}`,
                     }
                   : undefined
               }
-              className={`flex-1 flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold transition cursor-pointer ${
+              className={`relative flex-1 flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-xs font-semibold ui-press cursor-pointer ${
                 isActive
-                  ? "font-bold shadow"
+                  ? "font-bold"
                   : "text-neutral-400 hover:text-white hover:bg-white/5"
               }`}
             >
-              {tab.icon}
-              <span className="hidden sm:inline">{tab.label}</span>
-              <span className="sm:hidden">{tab.label.split(" ")[0]}</span>
+              {isActive && (
+                <motion.div
+                  layoutId="appearance-subtab-pill"
+                  style={{ backgroundColor: accentColor, boxShadow: `0 2px 8px ${accentGlow}` }}
+                  className="absolute inset-0 rounded-lg"
+                  transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                />
+              )}
+              <span className="relative z-10">{tab.icon}</span>
+              <span className="hidden sm:inline relative z-10">{tab.label}</span>
+              <span className="sm:hidden relative z-10">{tab.label.split(" ")[0]}</span>
             </button>
           );
         })}
@@ -547,34 +408,66 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
               {COMPLETE_THEME_PRESETS.map((preset) => {
                 const isSelected = accentId === preset.id;
+                const skinRadius =
+                  preset.uiRounded === "pill"
+                    ? "16px"
+                    : preset.uiRounded === "sharp"
+                    ? "4px"
+                    : "11px";
                 return (
                   <button
                     key={preset.id}
                     onClick={() => applyThemePreset(preset.id)}
-                    className={`flex flex-col p-3 rounded-xl border text-left transition cursor-pointer group ${
+                    style={{
+                      borderRadius: skinRadius,
+                      borderColor: isSelected ? preset.accentColor : undefined,
+                      boxShadow: isSelected ? `0 4px 20px ${preset.accentGlow}` : undefined,
+                    }}
+                    className={`flex flex-col p-3 border text-left ui-press cursor-pointer group ${
                       isSelected
-                        ? "bg-white/10 border-white/40 shadow-xl scale-[1.01]"
-                        : "bg-white/[0.03] border-white/5 hover:bg-white/[0.07] hover:border-white/15"
+                        ? "bg-white/[0.09]"
+                        : "bg-white/[0.025] border-white/10 hover:bg-white/[0.06] hover:border-white/20"
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-2">
+                    {/* Visual Skin Swatch Strip */}
+                    <div
+                      style={{
+                        backgroundColor:
+                          preset.glassStyle === "oled"
+                            ? "#000000"
+                            : preset.glassStyle === "aero"
+                            ? "rgba(18, 22, 32, 0.72)"
+                            : "rgba(18, 19, 24, 0.9)",
+                        borderColor:
+                          preset.glassBorder === "glow"
+                            ? preset.accentColor
+                            : "rgba(255,255,255,0.12)",
+                        borderRadius: preset.uiRounded === "pill" ? "9999px" : "8px",
+                      }}
+                      className="w-full px-2.5 py-1.5 mb-2.5 border flex items-center justify-between"
+                    >
                       <div className="flex items-center gap-1.5">
-                        <div
-                          style={{ backgroundColor: preset.accentColor }}
-                          className="w-4 h-4 rounded-full border border-black/30 shadow-sm"
+                        <span
+                          style={{
+                            backgroundColor: preset.accentColor,
+                            boxShadow: `0 0 8px ${preset.accentGlow}`,
+                          }}
+                          className="w-3 h-3 rounded-full shrink-0"
                         />
-                        <span className="text-[10px] font-mono text-neutral-400 uppercase">
-                          {preset.glassStyle} • {preset.uiRounded}
-                        </span>
+                        <span className="h-1.5 w-10 rounded-full bg-white/20" />
                       </div>
                       {isSelected ? (
                         <span
                           style={{ backgroundColor: preset.accentColor, color: preset.accentText }}
-                          className="text-[9px] font-bold px-2 py-0.5 rounded-full uppercase flex items-center gap-1"
+                          className="text-[8px] font-bold px-1.5 py-0.5 rounded-full uppercase flex items-center gap-0.5"
                         >
-                          <Check className="w-2.5 h-2.5" /> ACTIVE
+                          <Check className="w-2.5 h-2.5" /> Active
                         </span>
-                      ) : null}
+                      ) : (
+                        <span className="text-[9px] font-mono text-neutral-400 uppercase">
+                          {preset.glassStyle} • {preset.uiRounded}
+                        </span>
+                      )}
                     </div>
 
                     <div className="text-xs font-bold text-white group-hover:text-neutral-100">
@@ -601,28 +494,37 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
                 </p>
               </div>
 
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => setIsSavingTheme(true)}
                   style={{ backgroundColor: accentColor, color: accentText }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition shadow hover:brightness-110 cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold ui-press shadow hover:brightness-110 cursor-pointer"
                 >
                   <Bookmark className="w-3.5 h-3.5" />
                   <span>Save Look</span>
                 </button>
                 <button
-                  onClick={handleExport}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-200 hover:text-white border border-white/10 text-xs font-semibold transition cursor-pointer"
+                  onClick={() => void handleCopyShareCode()}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-200 hover:text-white border border-white/10 text-xs font-semibold ui-press cursor-pointer"
+                  title="Copy a compact EYTAA1 share code to send to others"
                 >
-                  <Download className="w-3.5 h-3.5" />
-                  <span>Export JSON</span>
+                  <Share2 className="w-3.5 h-3.5" />
+                  <span>Share Code</span>
+                </button>
+                <button
+                  onClick={handleDownloadThemeFile}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-200 hover:text-white border border-white/10 text-xs font-semibold ui-press cursor-pointer"
+                  title="Download theme as a .json file"
+                >
+                  <FileDown className="w-3.5 h-3.5" />
+                  <span>Export File</span>
                 </button>
                 <button
                   onClick={() => setIsImportingTheme(true)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-200 hover:text-white border border-white/10 text-xs font-semibold transition cursor-pointer"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-200 hover:text-white border border-white/10 text-xs font-semibold ui-press cursor-pointer"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  <span>Import JSON</span>
+                  <span>Import</span>
                 </button>
               </div>
             </div>
@@ -658,29 +560,53 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
 
             {/* Import Theme Modal */}
             {isImportingTheme && (
-              <div className="p-3.5 rounded-xl bg-black/50 border border-white/15 space-y-2 animate-in fade-in duration-150">
-                <div className="text-xs font-bold text-white">Paste Exported Theme JSON</div>
+              <div className="p-3.5 rounded-xl bg-black/50 border border-white/15 space-y-2.5 animate-in fade-in">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="text-xs font-bold text-white">Paste Share Code (EYTAA1:...) or JSON</div>
+                  <label className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-neutral-200 cursor-pointer ui-press">
+                    <Download className="w-3 h-3" />
+                    <span>Load .json File</span>
+                    <input
+                      type="file"
+                      accept=".json,application/json"
+                      onChange={handleImportFile}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
                 <textarea
                   value={importJsonText}
                   onChange={(e) => setImportJsonText(e.target.value)}
-                  placeholder="Paste theme JSON string here..."
+                  placeholder="Paste EYTAA1:... share code or theme JSON here..."
                   rows={3}
-                  className="w-full px-3 py-2 rounded-lg bg-black/60 border border-white/15 text-xs font-mono text-white focus:outline-none focus:border-white/40"
+                  className="ui-field w-full text-xs font-mono text-white"
                 />
-                <div className="flex gap-2 justify-end">
-                  <button
-                    onClick={handleImportSubmit}
-                    style={{ backgroundColor: accentColor, color: accentText }}
-                    className="px-3 py-1.5 rounded-lg text-xs font-bold shadow"
-                  >
-                    Apply Theme
-                  </button>
-                  <button
-                    onClick={() => setIsImportingTheme(false)}
-                    className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/5 text-neutral-300 hover:bg-white/10"
-                  >
-                    Cancel
-                  </button>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="flex items-center gap-2 text-[11px] text-neutral-300 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={saveImportedAsPreset}
+                      onChange={(e) => setSaveImportedAsPreset(e.target.checked)}
+                      style={{ accentColor: accentColor }}
+                      className="rounded cursor-pointer"
+                    />
+                    <span>Also save to My Presets</span>
+                  </label>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleImportSubmit}
+                      style={{ backgroundColor: accentColor, color: accentText }}
+                      className="px-3 py-1.5 rounded-lg text-xs font-bold shadow ui-press cursor-pointer"
+                    >
+                      Apply Theme
+                    </button>
+                    <button
+                      onClick={() => setIsImportingTheme(false)}
+                      className="px-3 py-1.5 rounded-lg text-xs font-medium bg-white/5 text-neutral-300 hover:bg-white/10 ui-press cursor-pointer"
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 </div>
               </div>
             )}
@@ -708,8 +634,15 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
                         <span>{ct.name}</span>
                       </button>
                       <button
+                        onClick={() => void handleCopyShareCode(ct.id, ct.name)}
+                        className="text-neutral-400 hover:text-white ml-1 p-0.5 cursor-pointer"
+                        title={`Copy share code for "${ct.name}"`}
+                      >
+                        <Share2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
                         onClick={() => deleteCustomTheme(ct.id)}
-                        className="text-neutral-500 hover:text-red-400 ml-1 p-0.5 cursor-pointer"
+                        className="text-neutral-500 hover:text-red-400 p-0.5 cursor-pointer"
                         title="Delete custom preset"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -821,7 +754,7 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
                         backgroundColor: glassBorder === b ? accentColor : undefined,
                         color: glassBorder === b ? accentText : undefined,
                       }}
-                      className={`flex-1 py-1 rounded-lg text-xs font-semibold capitalize transition cursor-pointer ${
+                      className={`flex-1 py-1 rounded-lg text-xs font-semibold capitalize ui-press cursor-pointer ${
                         glassBorder === b
                           ? "font-bold shadow"
                           : "bg-white/5 text-neutral-300 hover:bg-white/10"
@@ -831,6 +764,141 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
                     </button>
                   ))}
                 </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Field Contrast, Density & Motion Physics */}
+          <div className="p-4 rounded-2xl bg-white/[0.02] border border-white/5 space-y-4">
+            <div>
+              <h4 className="text-xs font-bold text-white uppercase tracking-wider">
+                Fields, Density & Physical Response
+              </h4>
+              <p className="text-xs text-neutral-400 mt-0.5">
+                Tune input field contrast, control spacing, and animation physics without extra GPU load
+              </p>
+            </div>
+
+            {/* Field Contrast */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-neutral-300">
+                <span>Field & Input Contrast</span>
+                <span className="font-mono text-neutral-400 capitalize">{uiSurfaceContrast}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {([
+                  { id: "stealth", label: "Stealth" },
+                  { id: "balanced", label: "Balanced" },
+                  { id: "high", label: "High Contrast" },
+                ] as const).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => updateUiSettings({ uiSurfaceContrast: opt.id })}
+                    style={uiSurfaceContrast === opt.id ? { backgroundColor: accentColor, color: accentText } : undefined}
+                    className={`py-1.5 rounded-lg text-xs font-semibold ui-press cursor-pointer ${
+                      uiSurfaceContrast === opt.id
+                        ? "font-bold shadow"
+                        : "bg-white/5 text-neutral-300 hover:bg-white/10"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* UI Field Density */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs text-neutral-300">
+                <span>Control & Field Density</span>
+                <span className="font-mono text-neutral-400 capitalize">{uiDensity}</span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {(["compact", "comfortable", "spacious"] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => updateUiSettings({ uiDensity: d })}
+                    style={uiDensity === d ? { backgroundColor: accentColor, color: accentText } : undefined}
+                    className={`py-1.5 rounded-lg text-xs font-semibold capitalize ui-press cursor-pointer ${
+                      uiDensity === d
+                        ? "font-bold shadow"
+                        : "bg-white/5 text-neutral-300 hover:bg-white/10"
+                    }`}
+                  >
+                    {d}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Motion & Interaction Physics */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs text-neutral-300">
+                <span>Motion & Physical Feel</span>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setFeelTestOpen((p) => !p)}
+                    style={{ borderColor: `${accentColor}60`, color: accentColor }}
+                    className="px-2.5 py-0.5 rounded-lg bg-white/5 hover:bg-white/10 border text-[10px] font-semibold flex items-center gap-1 ui-press cursor-pointer"
+                  >
+                    <Sparkles className="w-3 h-3" />
+                    <span>Test Feel</span>
+                  </button>
+                  <AnimatePresence>
+                    {feelTestOpen && (
+                      <motion.div
+                        initial={{ opacity: 0, scale: 0.95, y: 4 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{
+                          opacity: 0,
+                          scale: 0.95,
+                          y: 4,
+                          transition: { duration: 0.13, ease: [0.32, 0, 0.67, 0] },
+                        }}
+                        transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+                        className="absolute right-0 bottom-full mb-2 w-48 ui-popover p-2.5 origin-bottom-right z-30 text-[11px] text-neutral-200 space-y-1"
+                      >
+                        <div className="font-bold text-white capitalize">
+                          Mode: {motionPreset}
+                        </div>
+                        <div className="text-[10px] text-neutral-400">
+                          {motionPreset === "crisp"
+                            ? "180ms ease-out popovers & 110ms tactile press."
+                            : motionPreset === "minimal"
+                            ? "Reduced travel & zero spring bounce."
+                            : "Instant 0ms state shifts for max battery."}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5">
+                {([
+                  { id: "crisp", label: "Crisp Physics", desc: "Snappy springs & curves" },
+                  { id: "minimal", label: "Minimal", desc: "Subtle fades, low GPU" },
+                  { id: "instant", label: "Instant", desc: "Zero motion, max battery" },
+                ] as const).map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => updateUiSettings({ motionPreset: m.id })}
+                    style={motionPreset === m.id ? { backgroundColor: accentColor, color: accentText } : undefined}
+                    className={`p-2 rounded-xl text-left ui-press cursor-pointer border ${
+                      motionPreset === m.id
+                        ? "border-transparent font-bold shadow"
+                        : "bg-white/5 border-white/10 text-neutral-300 hover:bg-white/10"
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">{m.label}</div>
+                    <div className={`text-[10px] mt-0.5 ${motionPreset === m.id ? "opacity-80" : "text-neutral-400"}`}>
+                      {m.desc}
+                    </div>
+                  </button>
+                ))}
               </div>
             </div>
           </div>
@@ -996,6 +1064,33 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
             <p className="text-xs text-neutral-400">
               Customize font family, font color, size, stroke outlines, and screen position
             </p>
+          </div>
+
+          {/* 1-Click Subtitle Quick Presets */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            {[
+              { id: "netflix", label: "Streaming Clean", color: "#ffffff", font: "Segoe UI", bg: "outline" as const, bold: true },
+              { id: "cinema", label: "Cinema Gold", color: "#fef08a", font: "Georgia", bg: "outline" as const, bold: false },
+              { id: "contrast", label: "High-Contrast Box", color: "#ffffff", font: "Arial", bg: "box" as const, bold: true },
+              { id: "minimal", label: "Soft Minimal", color: "#e2e8f0", font: "Trebuchet MS", bg: "none" as const, bold: false },
+            ].map((sp) => (
+              <button
+                key={sp.id}
+                type="button"
+                onClick={() => {
+                  setSubColor(sp.color);
+                  setSubFont(sp.font);
+                  setSubBgStyle(sp.bg);
+                  setSubBold(sp.bold);
+                }}
+                className="p-2 rounded-xl ui-card hover:bg-white/[0.08] text-left ui-press cursor-pointer"
+              >
+                <div className="text-[11px] font-bold text-white">{sp.label}</div>
+                <div className="text-[10px] font-mono text-neutral-400 mt-0.5 truncate">
+                  {sp.font} • {sp.bg}
+                </div>
+              </button>
+            ))}
           </div>
 
           {/* Subtitle Compatibility Info Callout */}
@@ -1303,25 +1398,51 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
       {activeSubTab === "library_hud" && (
         <div className="space-y-4">
           {/* Eco Blur / Battery Optimization */}
-          <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 flex items-center justify-between gap-4">
-            <div>
-              <h4 className="text-xs font-bold text-white">Eco Blur (Reduced Transparency)</h4>
-              <p className="text-[11px] text-neutral-400 mt-0.5">
-                Disables expensive glass blur layers to save laptop GPU & battery power
-              </p>
+          <div className="p-4 rounded-2xl bg-white/[0.03] border border-white/10 space-y-3">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h4 className="text-xs font-bold text-white">Eco Blur (Reduced Transparency)</h4>
+                <p className="text-[11px] text-neutral-400 mt-0.5">
+                  Disables expensive glass blur layers to save laptop GPU & battery power
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => updateUiSettings({ ecoBlur: !ecoBlur })}
+                style={ecoBlur ? { backgroundColor: accentColor, color: accentText } : {}}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border ui-press cursor-pointer shrink-0 ${
+                  ecoBlur
+                    ? "border-transparent shadow-sm"
+                    : "bg-white/5 border-white/10 text-neutral-300 hover:bg-white/10"
+                }`}
+              >
+                {ecoBlur ? "Enabled" : "Disabled"}
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => updateUiSettings({ ecoBlur: !ecoBlur })}
-              style={ecoBlur ? { backgroundColor: accentColor, color: accentText } : {}}
-              className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer shrink-0 ${
-                ecoBlur
-                  ? "border-transparent shadow-sm"
-                  : "bg-white/5 border-white/10 text-neutral-300 hover:bg-white/10"
-              }`}
-            >
-              {ecoBlur ? "Enabled" : "Disabled"}
-            </button>
+
+            <div className="pt-3 border-t border-white/5 flex items-center justify-between gap-4">
+              <div className="flex items-start gap-2">
+                <Zap style={{ color: accentColor }} className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                <div>
+                  <h4 className="text-xs font-bold text-white">Auto-Eco on Battery</h4>
+                  <p className="text-[11px] text-neutral-400 mt-0.5">
+                    Automatically disable live blur and step down motion when unplugged
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => updateUiSettings({ autoEcoOnBattery: !autoEcoOnBattery })}
+                style={autoEcoOnBattery ? { backgroundColor: accentColor, color: accentText } : {}}
+                className={`px-3 py-1.5 rounded-xl text-xs font-bold border ui-press cursor-pointer shrink-0 ${
+                  autoEcoOnBattery
+                    ? "border-transparent shadow-sm"
+                    : "bg-white/5 border-white/10 text-neutral-300 hover:bg-white/10"
+                }`}
+              >
+                {autoEcoOnBattery ? "Enabled" : "Disabled"}
+              </button>
+            </div>
           </div>
 
           {/* Library Grid Density & Startup */}
@@ -1445,9 +1566,9 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
               <div className="grid grid-cols-3 gap-2">
                 {(
                   [
-                    { id: "top-center", label: "Top Center" },
-                    { id: "top-left", label: "Top Left" },
-                    { id: "minimal", label: "Minimal Pill" },
+                    { id: "top-center", label: "Top Center", alignClass: "left-1/2 -translate-x-1/2 top-1.5" },
+                    { id: "top-left", label: "Top Left", alignClass: "left-2 top-1.5" },
+                    { id: "minimal", label: "Minimal Pill", alignClass: "left-1/2 -translate-x-1/2 top-1.5 scale-75" },
                   ] as const
                 ).map((pos) => (
                   <button
@@ -1459,13 +1580,19 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
                         ? { backgroundColor: accentColor, color: accentText, borderColor: accentColor }
                         : {}
                     }
-                    className={`py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                    className={`p-2 rounded-xl text-xs font-semibold border ui-press cursor-pointer flex flex-col items-center gap-1.5 ${
                       osdPosition === pos.id
                         ? "font-bold shadow-sm"
                         : "bg-white/5 border-white/10 text-neutral-300 hover:bg-white/10"
                     }`}
                   >
-                    {pos.label}
+                    <div className="w-full h-7 rounded-md bg-black/45 border border-white/10 relative overflow-hidden">
+                      <span
+                        style={{ backgroundColor: osdPosition === pos.id ? accentText : accentColor }}
+                        className={`absolute h-1.5 w-6 rounded-full ${pos.alignClass}`}
+                      />
+                    </div>
+                    <span>{pos.label}</span>
                   </button>
                 ))}
               </div>
@@ -1522,7 +1649,7 @@ export function AppearanceSettings(_props?: AppearanceSettingsProps) {
         </span>
         <button
           onClick={resetTheme}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white text-xs font-medium transition active:scale-95 border border-white/10 cursor-pointer"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white text-xs font-medium ui-press border border-white/10 cursor-pointer"
         >
           <RotateCcw className="w-3.5 h-3.5" />
           <span>Reset to Defaults</span>

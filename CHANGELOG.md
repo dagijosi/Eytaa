@@ -4,6 +4,19 @@ All notable changes to **EYTAA** will be documented in this file.
 
 ---
 
+## [0.3.6] - 2026-12-12
+
+### ✨ Motion Craft, Themes & Shareable Profiles
+- **Motion Craft & Power-Aware UI System (`index.css`, `themeStore.ts`, `App.tsx`)**: Added standardized easing/timing tokens (`--ease-entrance`, `--ease-exit`, `--ease-press`), compositor-only `@keyframes ui-enter` for `animate-in` popovers/modals, unified `.ui-field`, `.ui-card`, `.ui-popover`, and `.ui-press` primitives, and `<MotionConfig>` integration with **Crisp Physics**, **Minimal**, and **Instant** presets plus **Auto-Eco on Battery**.
+- **Interactive Appearance Sandbox & Curated Skins (`AppearanceSandbox.tsx`, `AppearanceSettings.tsx`)**: Added a 4-mode live preview sandbox (**Player**, **Library**, **Subtitles**, **Controls**) with interactive playback/OSD/library previews, 9 modern curated design skins, 12 refined accent presets, field contrast & density controls, subtitle quick presets, and visual OSD placement cards.
+- **Shareable Custom Themes (`themeStore.ts`, `AppearanceSettings.tsx`)**: Added compact single-line `EYTAA1:...` share codes, per-preset share buttons, `.json` file export/import, and optional auto-save to presets.
+- **Tactile Controls & Popovers (`SelectDropdown.tsx`, `SettingsSidebar.tsx`, `MediaLibraryModal.tsx`, `controlBar/*`)**: Added trigger-anchored `AnimatePresence` popovers, `layoutId` sliding tab indicators, keyboard arrow navigation, and `--ui-blur`-aware menu surfaces.
+
+### 🎬 Media Hub v2
+- **Interactive Spotlight Carousel & Discovery Bar (`HubView.tsx`)**: Added multi-item spotlight cycling, 1-click Favorite/Watched actions, **Discover** filter chips (**Overview**, **Unwatched**, **Under 45m**, **Music**), **Surprise Me** random unwatched launcher, horizontal scroll rails for **Up Next** and **Continue Watching**, Collections quick strip, and responsive glance metric cards.
+
+---
+
 ## [0.3.5] - 2026-12-12
 
 ### 🐛 Bug Fixes & Series Parsing

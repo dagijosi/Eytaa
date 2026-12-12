@@ -54,7 +54,7 @@ export function ChapterBookmarkMenu() {
       </button>
 
       {isOpen && (
-        <div className="absolute bottom-full mb-2 right-0 bg-neutral-900/98 backdrop-blur-2xl border border-white/15 rounded-xl p-2 shadow-2xl flex flex-col gap-2 w-72 max-h-80 overflow-y-auto z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
+        <div className="absolute bottom-full mb-2 right-0 origin-bottom-right ui-popover p-2 flex flex-col gap-2 w-72 max-h-80 overflow-y-auto z-50 text-xs animate-in fade-in zoom-in-95">
           <div className="flex items-center justify-between px-1.5 pb-1.5 border-b border-white/10">
             <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-400">
               Chapters &amp; Bookmarks

@@ -451,8 +451,8 @@ export function SettingsModal() {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 z-50 animate-in fade-in duration-150">
-      <div className="ui-glass-panel w-full max-w-4xl shadow-2xl overflow-hidden flex flex-row h-[630px] max-h-[88vh]">
+    <div className="fixed inset-0 bg-black/75 backdrop-blur-[var(--ui-blur)] flex items-center justify-center p-3 sm:p-6 z-50 animate-in fade-in">
+      <div className="ui-glass-panel w-full max-w-4xl shadow-2xl overflow-hidden flex flex-row h-[630px] max-h-[88vh] animate-in zoom-in-95">
         {/* Left Sidebar Navigation */}
         <SettingsSidebar
           accentColor={accentColor}
@@ -487,7 +487,7 @@ export function SettingsModal() {
                 <button
                   onClick={() => handleModeChange("simple")}
                   style={settingsMode === "simple" ? { backgroundColor: accentColor, color: accentText } : {}}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold ui-press cursor-pointer ${
                     settingsMode === "simple" ? "shadow font-bold" : "text-neutral-400 hover:text-white"
                   }`}
                   title="Streamlined settings: everyday playback & appearance"
@@ -498,7 +498,7 @@ export function SettingsModal() {
                 <button
                   onClick={() => handleModeChange("advanced")}
                   style={settingsMode === "advanced" ? { backgroundColor: accentColor, color: accentText } : {}}
-                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold ui-press cursor-pointer ${
                     settingsMode === "advanced" ? "shadow font-bold" : "text-neutral-400 hover:text-white"
                   }`}
                   title="Advanced power settings: hardware decoding, calibration, EQ & global hotkeys"
@@ -511,7 +511,7 @@ export function SettingsModal() {
               {/* Compact Reset Defaults Button */}
               <button
                 onClick={() => setShowRestoreConfirm(true)}
-                className="p-1.5 rounded-xl bg-white/5 hover:bg-rose-500/15 hover:text-rose-300 text-neutral-400 border border-white/10 transition cursor-pointer"
+                className="p-1.5 rounded-xl bg-white/5 hover:bg-rose-500/15 hover:text-rose-300 text-neutral-400 border border-white/10 ui-press cursor-pointer"
                 title="Reset all settings to factory defaults"
                 aria-label="Reset all settings to factory defaults"
               >
@@ -520,7 +520,7 @@ export function SettingsModal() {
 
               <button
                 onClick={toggleSettingsModal}
-                className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white border border-white/10 transition cursor-pointer"
+                className="p-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white border border-white/10 ui-press cursor-pointer"
                 title="Close (Esc)"
               >
                 <X className="w-4 h-4" />
@@ -537,7 +537,7 @@ export function SettingsModal() {
                 value={settingsSearch}
                 onChange={(e) => setSettingsSearch(e.target.value)}
                 placeholder="Jump to setting (e.g. battery, eco blur, equalizer, density, shortcut)..."
-                className="w-full pl-8 pr-7 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-white/30"
+                className="ui-field w-full pl-9 pr-8 text-xs placeholder-neutral-500"
               />
               {settingsSearch && (
                 <button

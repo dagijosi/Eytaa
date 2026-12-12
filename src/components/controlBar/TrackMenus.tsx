@@ -65,7 +65,7 @@ export function AudioTrackMenu({
           </button>
 
           {showAudioMenu && (
-            <div className="absolute bottom-full mb-2 right-0 bg-neutral-900/98 backdrop-blur-xl border border-white/15 rounded-xl p-1.5 shadow-2xl flex flex-col gap-1 min-w-[210px] z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
+            <div className="absolute bottom-full mb-2 right-0 origin-bottom-right ui-popover p-1.5 flex flex-col gap-1 min-w-[210px] z-50 text-xs animate-in fade-in zoom-in-95">
               {/* Night Mode Quick Toggle */}
               {onToggleNightListening && (
                 <div className="border-b border-white/10 pb-1.5 mb-1 px-1">
@@ -252,7 +252,7 @@ export function SubtitleMenu({
         </button>
 
         {showSubMenu && (
-          <div className="absolute bottom-full mb-2 right-0 bg-neutral-900/98 backdrop-blur-xl border border-white/15 rounded-xl p-1.5 shadow-2xl flex flex-col gap-1 min-w-[200px] z-50 text-xs animate-in fade-in zoom-in-95 duration-100">
+          <div className="absolute bottom-full mb-2 right-0 origin-bottom-right ui-popover p-1.5 flex flex-col gap-1 min-w-[200px] z-50 text-xs animate-in fade-in zoom-in-95">
             <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400 border-b border-white/5 mb-0.5">
               Subtitles
             </div>

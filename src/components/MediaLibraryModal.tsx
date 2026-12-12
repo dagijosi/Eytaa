@@ -1100,11 +1100,7 @@ export function MediaLibraryModal() {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search movies, series... (Press /)"
-            className={`w-full pl-8 sm:pl-9 pr-7 sm:pr-8 py-1.5 rounded-xl bg-white/5 border text-xs text-white placeholder-neutral-500 transition focus:outline-none ${
-              searchInput
-                ? "border-sky-500/50 shadow-[0_0_12px_rgba(56,189,248,0.2)] focus:border-sky-400"
-                : "border-white/10 hover:border-white/20 focus:border-white/40"
-            }`}
+            className="ui-field w-full pl-9 sm:pl-10 pr-8 text-xs placeholder-neutral-500"
           />
           {isDebouncing ? (
             <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
@@ -1325,27 +1321,30 @@ export function MediaLibraryModal() {
                       style={
                         isActive
                           ? {
-                              backgroundColor: accentColor,
                               color: accentText,
-                              borderLeftColor: !isSidebarCollapsed ? accentColor : undefined,
-                              borderColor: isSidebarCollapsed ? accentColor : undefined,
-                              }
-                          : {}
+                            }
+                          : undefined
                       }
-                      className={`relative flex items-center h-10 w-full rounded-xl transition-colors cursor-pointer select-none px-2.5 overflow-hidden ${
+                      className={`relative flex items-center h-10 w-full rounded-xl ui-press cursor-pointer select-none px-2.5 overflow-hidden ${
                         isActive
-                          ? isSidebarCollapsed
-                            ? "shadow-sm border font-black"
-                            : "shadow-sm border-l-2 font-black"
+                          ? "font-black"
                           : "text-neutral-400 hover:text-white hover:bg-white/5"
                       }`}
                     >
-                      <div className="w-5 h-5 flex items-center justify-center shrink-0">
+                      {isActive && (
+                        <motion.div
+                          layoutId="library-active-pill"
+                          style={{ backgroundColor: accentColor }}
+                          className="absolute inset-0 rounded-xl shadow-sm"
+                          transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                        />
+                      )}
+                      <div className="w-5 h-5 flex items-center justify-center shrink-0 relative z-10">
                         <Icon className="w-4 h-4 shrink-0" />
                       </div>
 
                       {!isSidebarCollapsed && (
-                        <span className="truncate whitespace-nowrap overflow-hidden text-xs font-bold ml-2.5 flex-1 text-left">
+                        <span className="truncate whitespace-nowrap overflow-hidden text-xs font-bold ml-2.5 flex-1 text-left relative z-10">
                           {tab.label}
                         </span>
                       )}
@@ -1353,7 +1352,7 @@ export function MediaLibraryModal() {
                       {/* Expanded Count Badge */}
                       {!isSidebarCollapsed && typeof tab.count === "number" && tab.count > 0 && (
                         <span
-                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono shrink-0 ml-1.5 ${
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono shrink-0 ml-1.5 relative z-10 ${
                             isActive ? "bg-black/30 text-white font-bold" : "bg-white/5 text-neutral-400"
                           }`}
                         >
@@ -1407,27 +1406,30 @@ export function MediaLibraryModal() {
                       style={
                         isActive
                           ? {
-                              backgroundColor: accentColor,
                               color: accentText,
-                              borderLeftColor: !isSidebarCollapsed ? accentColor : undefined,
-                              borderColor: isSidebarCollapsed ? accentColor : undefined,
-                              }
-                          : {}
+                            }
+                          : undefined
                       }
-                      className={`relative flex items-center h-10 w-full rounded-xl transition-colors cursor-pointer select-none px-2.5 overflow-hidden ${
+                      className={`relative flex items-center h-10 w-full rounded-xl ui-press cursor-pointer select-none px-2.5 overflow-hidden ${
                         isActive
-                          ? isSidebarCollapsed
-                            ? "shadow-sm border font-black"
-                            : "shadow-sm border-l-2 font-black"
+                          ? "font-black"
                           : "text-neutral-400 hover:text-white hover:bg-white/5"
                       }`}
                     >
-                      <div className="w-5 h-5 flex items-center justify-center shrink-0">
+                      {isActive && (
+                        <motion.div
+                          layoutId="library-active-pill"
+                          style={{ backgroundColor: accentColor }}
+                          className="absolute inset-0 rounded-xl shadow-sm"
+                          transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                        />
+                      )}
+                      <div className="w-5 h-5 flex items-center justify-center shrink-0 relative z-10">
                         <Icon className="w-4 h-4 shrink-0" />
                       </div>
 
                       {!isSidebarCollapsed && (
-                        <span className="truncate whitespace-nowrap overflow-hidden text-xs font-bold ml-2.5 flex-1 text-left">
+                        <span className="truncate whitespace-nowrap overflow-hidden text-xs font-bold ml-2.5 flex-1 text-left relative z-10">
                           {tab.label}
                         </span>
                       )}
@@ -1435,7 +1437,7 @@ export function MediaLibraryModal() {
                       {/* Expanded Count Badge */}
                       {!isSidebarCollapsed && typeof tab.count === "number" && tab.count > 0 && (
                         <span
-                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono shrink-0 ml-1.5 ${
+                          className={`px-1.5 py-0.5 rounded-full text-[10px] font-mono shrink-0 ml-1.5 relative z-10 ${
                             isActive ? "bg-black/30 text-white font-bold" : "bg-white/5 text-neutral-400"
                           }`}
                         >
@@ -1663,6 +1665,7 @@ export function MediaLibraryModal() {
             spotlightItem={spotlightItem}
             cardFormat={cardFormat}
             moviesCount={movies.length}
+            musicCount={music.length}
             totalDurationSeconds={totalDurationSeconds}
             seriesCount={seriesCount}
             continueWatchingItems={continueWatchingItems}
@@ -1676,6 +1679,8 @@ export function MediaLibraryModal() {
             setRecentLimit={setRecentLimit}
             items={items}
             favorites={favorites}
+            collectionsList={collectionsList}
+            onAddFolder={handleAddFolder}
             setActiveTab={setActiveTab}
             setWatchFilter={setWatchFilter}
             setInspectingSeriesName={setInspectingSeriesName}

@@ -24,7 +24,7 @@ export function VolumeControl({
     <div className="flex items-center gap-1 sm:gap-1.5 ml-0.5 sm:ml-1 group shrink-0">
       <button
         onClick={onToggleMute}
-        className="p-1.5 sm:p-2 rounded-full hover:bg-white/10 active:scale-95 text-neutral-300 hover:text-white transition"
+        className="p-1.5 sm:p-2 rounded-full hover:bg-white/10 text-neutral-300 hover:text-white ui-press"
         title="Mute / Unmute (M)"
       >
         {muted || volume === 0 ? (
@@ -45,7 +45,7 @@ export function VolumeControl({
           value={muted ? 0 : volume}
           onChange={(e) => onSetVolume(Number(e.target.value))}
           style={{ accentColor: accentColor }}
-          className="w-full h-1 bg-white/20 rounded-lg cursor-pointer hover:h-1.5 transition-all"
+          className="w-full h-1 bg-white/20 rounded-lg cursor-pointer origin-center hover:scale-y-125 transition-transform duration-150 ease-[var(--ease-entrance)]"
           title={`Volume: ${muted ? 0 : volume}% (Max ${maxVol}%)`}
         />
       </div>
@@ -56,10 +56,19 @@ export function VolumeControl({
 
       <button
         onClick={() => void toggleVolumeBoost()}
-        className={`hidden lg:inline-flex px-1.5 py-0.5 rounded text-[9px] font-mono font-bold transition cursor-pointer ${
+        style={
           volumeBoostEnabled
-            ? "bg-amber-500/20 text-amber-300 border border-amber-500/40"
-            : "bg-white/5 text-neutral-500 hover:text-neutral-300 border border-white/10"
+            ? {
+                backgroundColor: `color-mix(in srgb, ${accentColor} 18%, transparent)`,
+                color: accentColor,
+                borderColor: `color-mix(in srgb, ${accentColor} 45%, transparent)`,
+              }
+            : undefined
+        }
+        className={`hidden lg:inline-flex px-1.5 py-0.5 rounded text-[9px] font-mono font-bold ui-press cursor-pointer border ${
+          volumeBoostEnabled
+            ? ""
+            : "bg-white/5 text-neutral-500 hover:text-neutral-300 border-white/10"
         }`}
         title={volumeBoostEnabled ? "Volume Boost ON (Max 150%)" : "Enable Volume Boost (150%)"}
       >

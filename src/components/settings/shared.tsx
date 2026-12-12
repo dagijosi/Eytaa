@@ -48,8 +48,8 @@ export function RestoreDefaultsDialog({
   onCancel,
 }: RestoreDefaultsDialogProps) {
   return (
-    <div className="fixed inset-0 bg-black/80 backdrop-blur-sm z-[70] flex items-center justify-center p-4 animate-in fade-in duration-150">
-      <div className="bg-neutral-900 border border-white/15 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+    <div className="fixed inset-0 bg-black/80 backdrop-blur-[var(--ui-blur)] z-[70] flex items-center justify-center p-4 animate-in fade-in">
+      <div className="ui-popover max-w-md w-full p-6 space-y-4 animate-in zoom-in-95">
         <div className="flex items-center gap-3">
           <div
             style={{ backgroundColor: accentColor, color: accentText, boxShadow: `0 2px 10px ${accentGlow}` }}
@@ -70,14 +70,14 @@ export function RestoreDefaultsDialog({
         <div className="flex items-center justify-end gap-2.5 pt-2">
           <button
             onClick={onCancel}
-            className="px-4 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-neutral-300 transition cursor-pointer"
+            className="px-4 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-neutral-300 ui-press cursor-pointer"
           >
             Cancel
           </button>
           <button
             onClick={onConfirm}
             style={{ backgroundColor: accentColor, color: accentText }}
-            className="px-4 py-2 rounded-xl text-xs font-bold transition shadow hover:brightness-110 active:scale-95 cursor-pointer"
+            className="px-4 py-2 rounded-xl text-xs font-bold ui-press shadow hover:brightness-110 cursor-pointer"
           >
             Restore Defaults
           </button>

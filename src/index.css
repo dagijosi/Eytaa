@@ -12,6 +12,24 @@
   --ui-border-glow: none;
   --ui-radius: 14px;
   --ui-radius-pill: 9999px;
+  --ui-field-radius: 10px;
+  --ui-field-bg: rgba(255, 255, 255, 0.05);
+  --ui-field-hover: rgba(255, 255, 255, 0.09);
+  --ui-field-border: rgba(255, 255, 255, 0.12);
+  --ui-card-bg: rgba(255, 255, 255, 0.03);
+  --ui-field-py: 0.5rem;
+  --ui-field-px: 0.75rem;
+
+  /* Motion Craft Timing & Easing Tokens */
+  --ease-entrance: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-exit: cubic-bezier(0.32, 0, 0.67, 0);
+  --ease-move: cubic-bezier(0.76, 0, 0.24, 1);
+  --ease-press: cubic-bezier(0.2, 0, 0, 1);
+  --t-press: 110ms;
+  --t-popover-enter: 180ms;
+  --t-popover-exit: 130ms;
+  --t-modal-enter: 220ms;
+  --t-stagger: 30ms;
 }
 
 html,
@@ -70,6 +88,132 @@ body,
 .ui-glass-border {
   border: var(--ui-border) !important;
   box-shadow: var(--ui-border-glow) !important;
+}
+
+/* Unified Theme-Aware Surface, Field & Tactile Press Primitives */
+@layer components {
+  .ui-field {
+    background-color: var(--ui-field-bg);
+    border: 1px solid var(--ui-field-border);
+    border-radius: var(--ui-field-radius);
+    padding: var(--ui-field-py) var(--ui-field-px);
+    color: #f5f5f5;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+  }
+
+  .ui-field:hover:not(:disabled) {
+    background-color: var(--ui-field-hover);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
+  .ui-field:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 0 12px var(--accent-glow);
+  }
+
+  .ui-card {
+    background-color: var(--ui-card-bg);
+    border: var(--ui-border);
+    border-radius: var(--ui-radius);
+  }
+
+  .ui-popover {
+    background-color: var(--ui-bg);
+    backdrop-filter: blur(var(--ui-blur));
+    -webkit-backdrop-filter: blur(var(--ui-blur));
+    border: var(--ui-border);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72), var(--ui-border-glow, 0 0 0 transparent);
+    border-radius: var(--ui-radius);
+  }
+
+  .ui-press {
+    transition: transform var(--t-press) var(--ease-press), background-color 140ms ease, border-color 140ms ease, color 140ms ease, opacity 140ms ease;
+  }
+
+  .ui-press:active:not(:disabled) {
+    transform: scale(0.975);
+  }
+}
+
+/* Compositor-Only Entrance Keyframes (Powers all animate-in utilities) */
+@keyframes ui-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(var(--ui-enter-x, 0px), var(--ui-enter-y, 4px), 0) scale(var(--ui-enter-scale, 0.96));
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.animate-in {
+  animation-name: ui-enter;
+  animation-duration: var(--t-popover-enter);
+  animation-timing-function: var(--ease-entrance);
+  animation-fill-mode: both;
+}
+
+.fade-in {
+  --ui-enter-scale: 1;
+  --ui-enter-y: 0px;
+}
+
+.zoom-in-95 {
+  --ui-enter-scale: 0.95;
+}
+
+.slide-in-from-bottom-2 {
+  --ui-enter-y: 8px;
+}
+
+.slide-in-from-bottom-4 {
+  --ui-enter-y: 16px;
+}
+
+.slide-in-from-top-2 {
+  --ui-enter-y: -8px;
+}
+
+.slide-in-from-top-4 {
+  --ui-enter-y: -16px;
+}
+
+.slide-in-from-right {
+  --ui-enter-x: 16px;
+  --ui-enter-y: 0px;
+}
+
+[data-motion="minimal"] .animate-in {
+  --ui-enter-x: 0px;
+  --ui-enter-y: 0px;
+  --ui-enter-scale: 0.99;
+}
+
+[data-motion="instant"] .animate-in,
+[data-motion="instant"] .ui-press {
+  animation-duration: 0ms !important;
+  transition-duration: 0ms !important;
+}
+
+[data-motion="instant"] .ui-press:active:not(:disabled) {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-in {
+    --ui-enter-x: 0px;
+    --ui-enter-y: 0px;
+    --ui-enter-scale: 1;
+    animation-duration: 1ms !important;
+  }
+  .ui-press {
+    transition-duration: 1ms !important;
+  }
+  .ui-press:active:not(:disabled) {
+    transform: none;
+  }
 }
 
 /* Sleek Minimalist Scrollbars */

@@ -10,6 +10,7 @@ import {
   Download,
   Layers,
 } from "lucide-react";
+import { motion } from "framer-motion";
 import type { SettingsMode, SettingsTab } from "./types";
 
 interface TabNavItem {
@@ -95,18 +96,24 @@ export function SettingsSidebar({
                     key={item.id}
                     onClick={() => onSelectTab(item.id)}
                     style={{
-                      backgroundColor: isSelected ? accentColor : undefined,
                       color: isSelected ? accentText : undefined,
-                      boxShadow: isSelected ? `0 2px 14px ${accentGlow}` : "none",
                     }}
-                    className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold transition text-left cursor-pointer ${
+                    className={`relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold ui-press text-left cursor-pointer ${
                       isSelected
-                        ? "font-bold shadow"
+                        ? "font-bold"
                         : "text-neutral-400 hover:text-white hover:bg-white/5"
                     }`}
                   >
-                    <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    {isSelected && (
+                      <motion.div
+                        layoutId="settings-active-pill"
+                        style={{ backgroundColor: accentColor, boxShadow: `0 2px 14px ${accentGlow}` }}
+                        className="absolute inset-0 rounded-xl"
+                        transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                      />
+                    )}
+                    <Icon className="w-4 h-4 shrink-0 relative z-10" />
+                    <span className="truncate relative z-10">{item.label}</span>
                   </button>
                 );
               })}
@@ -125,18 +132,24 @@ export function SettingsSidebar({
                       key={item.id}
                       onClick={() => onSelectTab(item.id)}
                       style={{
-                        backgroundColor: isSelected ? accentColor : undefined,
                         color: isSelected ? accentText : undefined,
-                        boxShadow: isSelected ? `0 2px 14px ${accentGlow}` : "none",
                       }}
-                      className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition text-left cursor-pointer ${
+                      className={`relative flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-semibold ui-press text-left cursor-pointer ${
                         isSelected
-                          ? "font-bold shadow"
+                          ? "font-bold"
                           : "text-neutral-400 hover:text-white hover:bg-white/5"
                       }`}
                     >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      {isSelected && (
+                        <motion.div
+                          layoutId="settings-active-pill"
+                          style={{ backgroundColor: accentColor, boxShadow: `0 2px 14px ${accentGlow}` }}
+                          className="absolute inset-0 rounded-xl"
+                          transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                        />
+                      )}
+                      <Icon className="w-4 h-4 shrink-0 relative z-10" />
+                      <span className="truncate relative z-10">{item.label}</span>
                     </button>
                   );
                 })}
@@ -157,18 +170,24 @@ export function SettingsSidebar({
                       key={item.id}
                       onClick={() => onSelectTab(item.id)}
                       style={{
-                        backgroundColor: isSelected ? accentColor : undefined,
                         color: isSelected ? accentText : undefined,
-                        boxShadow: isSelected ? `0 2px 14px ${accentGlow}` : "none",
                       }}
-                      className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-semibold transition text-left cursor-pointer ${
+                      className={`relative flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-xs font-semibold ui-press text-left cursor-pointer ${
                         isSelected
-                          ? "font-bold shadow"
+                          ? "font-bold"
                           : "text-neutral-400 hover:text-white hover:bg-white/5"
                       }`}
                     >
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span className="truncate">{item.label}</span>
+                      {isSelected && (
+                        <motion.div
+                          layoutId="settings-active-pill"
+                          style={{ backgroundColor: accentColor, boxShadow: `0 2px 14px ${accentGlow}` }}
+                          className="absolute inset-0 rounded-xl"
+                          transition={{ type: "spring", stiffness: 520, damping: 36 }}
+                        />
+                      )}
+                      <Icon className="w-4 h-4 shrink-0 relative z-10" />
+                      <span className="truncate relative z-10">{item.label}</span>
                     </button>
                   );
                 })}

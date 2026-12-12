@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import { ChevronDown, Check } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 
 export interface SelectDropdownOption<T extends string | number = string> {
   value: T;
@@ -61,6 +62,12 @@ export function SelectDropdown<T extends string | number = string>({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         handleClose();
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const currentIndex = options.findIndex((o) => o.value === value);
+        const delta = event.key === "ArrowDown" ? 1 : -1;
+        const nextIndex = (currentIndex + delta + options.length) % options.length;
+        onChange(options[nextIndex].value);
       }
     }
 
@@ -70,7 +77,7 @@ export function SelectDropdown<T extends string | number = string>({
       document.removeEventListener("mousedown", handleClickOutside);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, handleClose]);
+  }, [isOpen, handleClose, onChange, options, value]);
 
   // Size styling variants
   const sizeStyles = {
@@ -98,12 +105,12 @@ export function SelectDropdown<T extends string | number = string>({
         type="button"
         disabled={disabled}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`flex items-center justify-between font-mono transition-all border cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed ${
+        className={`flex items-center justify-between font-mono ui-press border cursor-pointer select-none disabled:opacity-40 disabled:cursor-not-allowed ${
           sizeStyles.button
         } ${
           isOpen
-            ? "bg-neutral-800 text-white border-white/30 shadow-lg ring-1 ring-white/20"
-            : "bg-neutral-850 hover:bg-neutral-800 text-neutral-200 hover:text-white border-white/15 hover:border-white/25 shadow-sm"
+            ? "bg-white/12 text-white border-accent shadow-lg"
+            : "bg-[var(--ui-field-bg)] hover:bg-[var(--ui-field-hover)] text-neutral-200 hover:text-white border-[var(--ui-field-border)] hover:border-white/25 shadow-sm"
         } ${buttonClassName}`}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
@@ -116,71 +123,82 @@ export function SelectDropdown<T extends string | number = string>({
           </span>
         </div>
         <ChevronDown
-          className={`text-neutral-400 transition-transform duration-200 shrink-0 ml-1.5 ${
+          className={`text-neutral-400 transition-transform duration-150 ease-[var(--ease-entrance)] shrink-0 ml-1.5 ${
             sizeStyles.chevronSize
           } ${isOpen ? "rotate-180 text-white" : ""}`}
         />
       </button>
 
-      {/* Floating Popover Menu */}
-      {isOpen && (
-        <div
-          role="listbox"
-          className={`absolute top-full mt-1.5 rounded-xl bg-neutral-900 border border-white/20 shadow-2xl shadow-black/90 p-1.5 z-50 animate-in fade-in zoom-in-95 duration-100 ${
-            align === "right" ? "right-0" : "left-0"
-          } ${width} ${menuClassName}`}
-        >
-          {menuHeader && (
-            <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-neutral-400 font-semibold border-b border-white/[0.08] mb-1">
-              {menuHeader}
-            </div>
-          )}
+      {/* Trigger-Anchored Popover Menu */}
+      <AnimatePresence>
+        {isOpen && (
+          <motion.div
+            role="listbox"
+            initial={{ opacity: 0, scale: 0.95, y: -4 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{
+              opacity: 0,
+              scale: 0.95,
+              y: -3,
+              transition: { duration: 0.13, ease: [0.32, 0, 0.67, 0] },
+            }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            className={`absolute top-full mt-1.5 ui-popover p-1.5 z-50 ${
+              align === "right" ? "right-0 origin-top-right" : "left-0 origin-top-left"
+            } ${width} ${menuClassName}`}
+          >
+            {menuHeader && (
+              <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-neutral-400 font-semibold border-b border-white/[0.08] mb-1">
+                {menuHeader}
+              </div>
+            )}
 
-          <div className="max-h-60 overflow-y-auto space-y-0.5 custom-scrollbar">
-            {options.map((opt) => {
-              const isSelected = opt.value === value;
-              return (
-                <button
-                  key={String(opt.value)}
-                  type="button"
-                  role="option"
-                  aria-selected={isSelected}
-                  onClick={() => {
-                    onChange(opt.value);
-                    handleClose();
-                  }}
-                  className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg text-left transition cursor-pointer select-none ${
-                    isSelected
-                      ? "bg-white/12 text-white border border-white/20"
-                      : "text-neutral-300 hover:text-white hover:bg-white/[0.08] border border-transparent"
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    {opt.icon && <span className="shrink-0 text-neutral-400">{opt.icon}</span>}
-                    <div className="flex flex-col min-w-0">
-                      <span
-                        className={`text-xs ${
-                          isSelected ? "font-bold text-white" : "font-medium text-neutral-200"
-                        }`}
-                      >
-                        {opt.label}
-                      </span>
-                      {opt.desc && (
-                        <span className="text-[10px] font-mono text-neutral-400 truncate">
-                          {opt.desc}
+            <div className="max-h-60 overflow-y-auto space-y-0.5 custom-scrollbar">
+              {options.map((opt) => {
+                const isSelected = opt.value === value;
+                return (
+                  <button
+                    key={String(opt.value)}
+                    type="button"
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => {
+                      onChange(opt.value);
+                      handleClose();
+                    }}
+                    className={`w-full flex items-center justify-between gap-2.5 px-2.5 py-1.5 rounded-lg text-left ui-press cursor-pointer select-none ${
+                      isSelected
+                        ? "bg-white/12 text-white border border-white/20"
+                        : "text-neutral-300 hover:text-white hover:bg-white/[0.08] border border-transparent"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      {opt.icon && <span className="shrink-0 text-neutral-400">{opt.icon}</span>}
+                      <div className="flex flex-col min-w-0">
+                        <span
+                          className={`text-xs ${
+                            isSelected ? "font-bold text-white" : "font-medium text-neutral-200"
+                          }`}
+                        >
+                          {opt.label}
                         </span>
-                      )}
+                        {opt.desc && (
+                          <span className="text-[10px] font-mono text-neutral-400 truncate">
+                            {opt.desc}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  {isSelected && (
-                    <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0 stroke-[2.5]" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
+                    {isSelected && (
+                      <Check className="w-3.5 h-3.5 text-accent shrink-0 stroke-[2.5]" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

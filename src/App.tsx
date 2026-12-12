@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useCallback, lazy, Suspense } from "react";
+import { MotionConfig } from "framer-motion";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "./stores/playerStore";
 import { useThemeStore, syncSubtitlesToMpv } from "./stores/themeStore";
@@ -190,7 +191,23 @@ export default function App() {
   const videoCanvasRef = useRef<HTMLDivElement | null>(null);
   const wheelAccumRef = useRef(0);
 
-  const { initializeTheme, subMarginY } = useThemeStore();
+  const {
+    initializeTheme,
+    subMarginY,
+    motionPreset,
+    autoEcoOnBattery,
+    batteryEcoActive,
+    setBatteryEcoActive,
+  } = useThemeStore(
+    useShallow((s) => ({
+      initializeTheme: s.initializeTheme,
+      subMarginY: s.subMarginY,
+      motionPreset: s.motionPreset,
+      autoEcoOnBattery: s.autoEcoOnBattery,
+      batteryEcoActive: s.batteryEcoActive,
+      setBatteryEcoActive: s.setBatteryEcoActive,
+    })),
+  );
 
   // Initialize theme, MPV, and check for launch media file
   useEffect(() => {
@@ -335,6 +352,7 @@ export default function App() {
     const checkPower = async () => {
       const p = await powerService.getPowerStatus();
       setIsOnBattery(p.on_battery);
+      setBatteryEcoActive(p.on_battery);
       if (autoBatterySaver && p.on_battery && playerService.getVideoRenderer() === "gpu-next") {
         await playerService.setVideoRenderer("gpu");
       }
@@ -346,7 +364,7 @@ export default function App() {
       window.clearInterval(timer);
       window.removeEventListener("focus", checkPower);
     };
-  }, [autoBatterySaver, setIsOnBattery]);
+  }, [autoBatterySaver, setIsOnBattery, setBatteryEcoActive]);
 
   useEffect(() => {
     const unsub = usePlayerStore.subscribe((state, prev) => {
@@ -999,7 +1017,13 @@ export default function App() {
     }
   }, [showBottomBar, subMarginY]);
 
+  const reducedMotionMode: "user" | "always" =
+    motionPreset === "instant" || (autoEcoOnBattery && batteryEcoActive && motionPreset === "minimal")
+      ? "always"
+      : "user";
+
   return (
+    <MotionConfig reducedMotion={reducedMotionMode}>
     <div
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
@@ -1122,5 +1146,6 @@ export default function App() {
       {/* Consistent, app-wide hover tooltips (replaces the native title tooltip) */}
       <TooltipLayer />
     </div>
+    </MotionConfig>
   );
 }

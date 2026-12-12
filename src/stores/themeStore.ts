@@ -14,55 +14,71 @@ export interface AccentPreset {
 export const ACCENT_PRESETS: AccentPreset[] = [
   {
     id: "amber",
-    name: "Amber Gold",
+    name: "Studio Amber",
     color: "#f59e0b",
     hover: "#fbbf24",
-    glow: "rgba(245, 158, 11, 0.4)",
+    glow: "rgba(245, 158, 11, 0.38)",
+    text: "#0a0a0a",
+  },
+  {
+    id: "sky",
+    name: "Ice Sky",
+    color: "#38bdf8",
+    hover: "#7dd3fc",
+    glow: "rgba(56, 189, 248, 0.38)",
+    text: "#0a0a0a",
+  },
+  {
+    id: "indigo",
+    name: "Electric Indigo",
+    color: "#6366f1",
+    hover: "#818cf8",
+    glow: "rgba(99, 102, 241, 0.42)",
+    text: "#ffffff",
+  },
+  {
+    id: "lavender",
+    name: "Soft Lavender",
+    color: "#c084fc",
+    hover: "#d8b4fe",
+    glow: "rgba(192, 132, 252, 0.4)",
+    text: "#0a0a0a",
+  },
+  {
+    id: "rose",
+    name: "Velvet Rose",
+    color: "#fb7185",
+    hover: "#fda4af",
+    glow: "rgba(251, 113, 133, 0.4)",
     text: "#0a0a0a",
   },
   {
     id: "emerald",
-    name: "Cyber Emerald",
+    name: "Mint Emerald",
     color: "#10b981",
     hover: "#34d399",
-    glow: "rgba(16, 185, 129, 0.4)",
+    glow: "rgba(16, 185, 129, 0.38)",
     text: "#0a0a0a",
   },
   {
-    id: "violet",
-    name: "Electric Violet",
-    color: "#8b5cf6",
-    hover: "#a78bfa",
-    glow: "rgba(139, 92, 246, 0.45)",
-    text: "#ffffff",
-  },
-  {
-    id: "pink",
-    name: "Neon Pink",
-    color: "#ec4899",
-    hover: "#f472b6",
-    glow: "rgba(236, 72, 153, 0.45)",
-    text: "#ffffff",
-  },
-  {
-    id: "cyan",
-    name: "Ocean Cyan",
-    color: "#06b6d4",
-    hover: "#22d3ee",
-    glow: "rgba(6, 182, 212, 0.4)",
+    id: "teal",
+    name: "Aurora Teal",
+    color: "#2dd4bf",
+    hover: "#5eead4",
+    glow: "rgba(45, 212, 191, 0.38)",
     text: "#0a0a0a",
   },
   {
-    id: "blue",
-    name: "Sapphire Blue",
-    color: "#3b82f6",
-    hover: "#60a5fa",
-    glow: "rgba(59, 130, 246, 0.4)",
-    text: "#ffffff",
+    id: "coral",
+    name: "Warm Coral",
+    color: "#f97316",
+    hover: "#fb923c",
+    glow: "rgba(249, 115, 22, 0.38)",
+    text: "#0a0a0a",
   },
   {
     id: "crimson",
-    name: "Crimson Red",
+    name: "Cinema Red",
     color: "#ef4444",
     hover: "#f87171",
     glow: "rgba(239, 68, 68, 0.4)",
@@ -70,26 +86,26 @@ export const ACCENT_PRESETS: AccentPreset[] = [
   },
   {
     id: "platinum",
-    name: "Minimal Platinum",
-    color: "#e5e5e5",
+    name: "Studio Platinum",
+    color: "#e2e8f0",
     hover: "#ffffff",
-    glow: "rgba(255, 255, 255, 0.3)",
+    glow: "rgba(226, 232, 240, 0.28)",
     text: "#0a0a0a",
   },
   {
-    id: "yellow",
-    name: "Tokyo Cyberpunk",
-    color: "#fcee0a",
-    hover: "#fef08a",
-    glow: "rgba(252, 238, 10, 0.45)",
-    text: "#0a0a0a",
+    id: "blue",
+    name: "Sapphire",
+    color: "#3b82f6",
+    hover: "#60a5fa",
+    glow: "rgba(59, 130, 246, 0.4)",
+    text: "#ffffff",
   },
   {
-    id: "sunset",
-    name: "Sunset Coral",
-    color: "#f97316",
-    hover: "#fb923c",
-    glow: "rgba(249, 115, 22, 0.4)",
+    id: "gold",
+    name: "Champagne",
+    color: "#eab308",
+    hover: "#facc15",
+    glow: "rgba(234, 179, 8, 0.36)",
     text: "#0a0a0a",
   },
 ];
@@ -117,16 +133,36 @@ export interface FullThemePreset {
 
 export const COMPLETE_THEME_PRESETS: FullThemePreset[] = [
   {
+    id: "studio-amber",
+    name: "Studio Amber",
+    description: "Refined dark frosted cinema glass with warm amber highlights and balanced rounded controls",
+    accentColor: "#f59e0b",
+    accentHover: "#fbbf24",
+    accentGlow: "rgba(245, 158, 11, 0.38)",
+    accentText: "#0a0a0a",
+    glassStyle: "frosted",
+    glassOpacity: 0.86,
+    glassBlur: 18,
+    glassBorder: "subtle",
+    controlBarStyle: "floating",
+    uiRounded: "rounded",
+    scrubberHeight: "medium",
+    scrubberGlow: true,
+    subColor: "#ffffff",
+    subFont: "Segoe UI",
+    subBgStyle: "outline",
+  },
+  {
     id: "visionos",
     name: "VisionOS Frost",
-    description: "Ultra-translucent spatial crystal glass with electric ice sky accents and pill controls",
+    description: "Translucent spatial crystal glass with ice sky accents and soft pill-shaped floating controls",
     accentColor: "#38bdf8",
     accentHover: "#7dd3fc",
-    accentGlow: "rgba(56, 189, 248, 0.45)",
+    accentGlow: "rgba(56, 189, 248, 0.4)",
     accentText: "#0a0a0a",
     glassStyle: "aero",
     glassOpacity: 0.65,
-    glassBlur: 28,
+    glassBlur: 24,
     glassBorder: "subtle",
     controlBarStyle: "floating",
     uiRounded: "pill",
@@ -139,14 +175,14 @@ export const COMPLETE_THEME_PRESETS: FullThemePreset[] = [
   {
     id: "linear",
     name: "Linear Indigo",
-    description: "Refined minimalist dark studio aesthetic with vibrant electric indigo accents",
+    description: "Clean minimalist dark studio surfaces with crisp electric indigo accents and sharp legibility",
     accentColor: "#6366f1",
     accentHover: "#818cf8",
-    accentGlow: "rgba(99, 102, 241, 0.45)",
+    accentGlow: "rgba(99, 102, 241, 0.42)",
     accentText: "#ffffff",
     glassStyle: "frosted",
-    glassOpacity: 0.88,
-    glassBlur: 18,
+    glassOpacity: 0.9,
+    glassBlur: 16,
     glassBorder: "subtle",
     controlBarStyle: "floating",
     uiRounded: "rounded",
@@ -157,12 +193,92 @@ export const COMPLETE_THEME_PRESETS: FullThemePreset[] = [
     subBgStyle: "outline",
   },
   {
-    id: "tokyo-night",
-    name: "Tokyo Nightfall",
-    description: "Deep midnight obsidian with cyber neon teal lighting and glowing edge borders",
+    id: "velvet-rose",
+    name: "Velvet Rose",
+    description: "Modern streaming-app aesthetic with warm rose-coral accents and plush rounded floating surfaces",
+    accentColor: "#fb7185",
+    accentHover: "#fda4af",
+    accentGlow: "rgba(251, 113, 133, 0.4)",
+    accentText: "#0a0a0a",
+    glassStyle: "frosted",
+    glassOpacity: 0.86,
+    glassBlur: 18,
+    glassBorder: "subtle",
+    controlBarStyle: "floating",
+    uiRounded: "pill",
+    scrubberHeight: "medium",
+    scrubberGlow: true,
+    subColor: "#fff1f2",
+    subFont: "Segoe UI",
+    subBgStyle: "outline",
+  },
+  {
+    id: "midnight-lavender",
+    name: "Midnight Lavender",
+    description: "Cozy dark slate glass paired with soft lavender pills and warm cream cinema subtitles",
+    accentColor: "#c084fc",
+    accentHover: "#d8b4fe",
+    accentGlow: "rgba(192, 132, 252, 0.4)",
+    accentText: "#0a0a0a",
+    glassStyle: "frosted",
+    glassOpacity: 0.84,
+    glassBlur: 18,
+    glassBorder: "subtle",
+    controlBarStyle: "floating",
+    uiRounded: "pill",
+    scrubberHeight: "bold",
+    scrubberGlow: true,
+    subColor: "#f5f3ff",
+    subFont: "Segoe UI",
+    subBgStyle: "outline",
+  },
+  {
+    id: "emerald-obsidian",
+    name: "Emerald Obsidian",
+    description: "Deep obsidian glass with crisp mint-emerald highlights and clean rounded player geometry",
+    accentColor: "#10b981",
+    accentHover: "#34d399",
+    accentGlow: "rgba(16, 185, 129, 0.38)",
+    accentText: "#0a0a0a",
+    glassStyle: "frosted",
+    glassOpacity: 0.9,
+    glassBlur: 16,
+    glassBorder: "subtle",
+    controlBarStyle: "floating",
+    uiRounded: "rounded",
+    scrubberHeight: "medium",
+    scrubberGlow: true,
+    subColor: "#ecfdf5",
+    subFont: "Segoe UI",
+    subBgStyle: "outline",
+  },
+  {
+    id: "arctic-slate",
+    name: "Arctic Slate",
+    description: "Calm polar slate surfaces with frost cyan accents — balanced contrast for long sessions",
+    accentColor: "#88c0d0",
+    accentHover: "#8fbcbb",
+    accentGlow: "rgba(136, 192, 208, 0.36)",
+    accentText: "#0f172a",
+    glassStyle: "frosted",
+    glassOpacity: 0.88,
+    glassBlur: 16,
+    glassBorder: "subtle",
+    controlBarStyle: "floating",
+    uiRounded: "rounded",
+    scrubberHeight: "medium",
+    scrubberGlow: false,
+    subColor: "#f1f5f9",
+    subFont: "Segoe UI",
+    subBgStyle: "outline",
+  },
+  {
+    id: "cyber-aurora",
+    name: "Cyber Aurora",
+    description: "Deep nocturnal glass with glowing aurora-teal edges and bold illuminated timeline",
     accentColor: "#2dd4bf",
     accentHover: "#5eead4",
-    accentGlow: "rgba(45, 212, 191, 0.45)",
+    accentGlow: "rgba(45, 212, 191, 0.42)",
     accentText: "#0a0a0a",
     glassStyle: "cyber",
     glassOpacity: 0.92,
@@ -172,34 +288,14 @@ export const COMPLETE_THEME_PRESETS: FullThemePreset[] = [
     uiRounded: "rounded",
     scrubberHeight: "bold",
     scrubberGlow: true,
-    subColor: "#5eead4",
+    subColor: "#ccfbf1",
     subFont: "Trebuchet MS",
     subBgStyle: "outline",
   },
   {
-    id: "obsidian",
-    name: "Obsidian Ember",
-    description: "Luxurious deep charcoal finish with warm gold amber highlights and cinematic typography",
-    accentColor: "#f59e0b",
-    accentHover: "#fbbf24",
-    accentGlow: "rgba(245, 158, 11, 0.45)",
-    accentText: "#0a0a0a",
-    glassStyle: "frosted",
-    glassOpacity: 0.85,
-    glassBlur: 16,
-    glassBorder: "subtle",
-    controlBarStyle: "floating",
-    uiRounded: "rounded",
-    scrubberHeight: "medium",
-    scrubberGlow: true,
-    subColor: "#fef08a",
-    subFont: "Georgia",
-    subBgStyle: "outline",
-  },
-  {
-    id: "oled-stealth",
-    name: "Pure OLED Stealth",
-    description: "Pitch black 100% true blacks, zero blur, sharp geometry, and crisp platinum contrast",
+    id: "oled-cinema",
+    name: "OLED Cinema",
+    description: "100% pitch-black zero-blur surfaces with studio platinum accents — maximum battery & OLED contrast",
     accentColor: "#e2e8f0",
     accentHover: "#ffffff",
     accentGlow: "rgba(226, 232, 240, 0.25)",
@@ -208,152 +304,12 @@ export const COMPLETE_THEME_PRESETS: FullThemePreset[] = [
     glassOpacity: 1.0,
     glassBlur: 0,
     glassBorder: "subtle",
-    controlBarStyle: "dock",
-    uiRounded: "sharp",
+    controlBarStyle: "floating",
+    uiRounded: "rounded",
     scrubberHeight: "slim",
     scrubberGlow: false,
     subColor: "#ffffff",
-    subFont: "Arial",
-    subBgStyle: "outline",
-  },
-  {
-    id: "catppuccin",
-    name: "Catppuccin Mocha",
-    description: "Cozy pastel lavender mauve, soft organic rounded pills, and warm cream subtitles",
-    accentColor: "#cba6f7",
-    accentHover: "#d6b4f8",
-    accentGlow: "rgba(203, 166, 247, 0.45)",
-    accentText: "#0a0a0a",
-    glassStyle: "frosted",
-    glassOpacity: 0.82,
-    glassBlur: 18,
-    glassBorder: "subtle",
-    controlBarStyle: "floating",
-    uiRounded: "pill",
-    scrubberHeight: "bold",
-    scrubberGlow: true,
-    subColor: "#f5e0dc",
     subFont: "Segoe UI",
-    subBgStyle: "outline",
-  },
-  {
-    id: "nord-arctic",
-    name: "Nord Arctic",
-    description: "Icy polar night surfaces with frost cyan and aurora-soft text — calm and distraction-free",
-    accentColor: "#88c0d0",
-    accentHover: "#8fbcbb",
-    accentGlow: "rgba(136, 192, 208, 0.40)",
-    accentText: "#2e3440",
-    glassStyle: "frosted",
-    glassOpacity: 0.88,
-    glassBlur: 16,
-    glassBorder: "subtle",
-    controlBarStyle: "floating",
-    uiRounded: "rounded",
-    scrubberHeight: "medium",
-    scrubberGlow: true,
-    subColor: "#eceff4",
-    subFont: "Segoe UI",
-    subBgStyle: "outline",
-  },
-  {
-    id: "gruvbox-earth",
-    name: "Gruvbox Earth",
-    description: "Warm retro analog sepia tones with earthy basalt and autumn golden amber — nostalgic cinema",
-    accentColor: "#d79921",
-    accentHover: "#fabd2f",
-    accentGlow: "rgba(215, 153, 33, 0.45)",
-    accentText: "#1d2021",
-    glassStyle: "solid",
-    glassOpacity: 0.96,
-    glassBlur: 0,
-    glassBorder: "subtle",
-    controlBarStyle: "dock",
-    uiRounded: "rounded",
-    scrubberHeight: "bold",
-    scrubberGlow: false,
-    subColor: "#fbf1c7",
-    subFont: "Georgia",
-    subBgStyle: "box",
-  },
-  {
-    id: "oled-cinema",
-    name: "OLED Cinema",
-    description: "100% true blacks with crisp emerald green highlights — engineered for OLED displays",
-    accentColor: "#10b981",
-    accentHover: "#34d399",
-    accentGlow: "rgba(16, 185, 129, 0.35)",
-    accentText: "#000000",
-    glassStyle: "oled",
-    glassOpacity: 1.0,
-    glassBlur: 0,
-    glassBorder: "subtle",
-    controlBarStyle: "dock",
-    uiRounded: "sharp",
-    scrubberHeight: "slim",
-    scrubberGlow: false,
-    subColor: "#ffffff",
-    subFont: "Arial",
-    subBgStyle: "outline",
-  },
-  {
-    id: "forest-night",
-    name: "Forest Night",
-    description: "Deep evergreen nocturnal mist with glowing leaf green highlights and soft pill capsules",
-    accentColor: "#22c55e",
-    accentHover: "#4ade80",
-    accentGlow: "rgba(34, 197, 94, 0.45)",
-    accentText: "#0a120e",
-    glassStyle: "frosted",
-    glassOpacity: 0.90,
-    glassBlur: 18,
-    glassBorder: "glow",
-    controlBarStyle: "floating",
-    uiRounded: "pill",
-    scrubberHeight: "medium",
-    scrubberGlow: true,
-    subColor: "#e6f4ed",
-    subFont: "Segoe UI",
-    subBgStyle: "outline",
-  },
-  {
-    id: "synthwave",
-    name: "Synthwave 84",
-    description: "Neon magenta hot pink and electric cyan on deep violet darkness — retro-futurist cyberpunk",
-    accentColor: "#f72585",
-    accentHover: "#ff4d8b",
-    accentGlow: "rgba(247, 37, 133, 0.55)",
-    accentText: "#ffffff",
-    glassStyle: "cyber",
-    glassOpacity: 0.92,
-    glassBlur: 20,
-    glassBorder: "glow",
-    controlBarStyle: "floating",
-    uiRounded: "rounded",
-    scrubberHeight: "bold",
-    scrubberGlow: true,
-    subColor: "#00f0ff",
-    subFont: "Trebuchet MS",
-    subBgStyle: "outline",
-  },
-  {
-    id: "mocha-latte",
-    name: "Mocha Latte",
-    description: "Comfortable warm coffee brown darkness with soft caramel gold and cream subtitle text",
-    accentColor: "#c4944a",
-    accentHover: "#d4a55a",
-    accentGlow: "rgba(196, 148, 74, 0.40)",
-    accentText: "#1c1209",
-    glassStyle: "frosted",
-    glassOpacity: 0.86,
-    glassBlur: 14,
-    glassBorder: "subtle",
-    controlBarStyle: "floating",
-    uiRounded: "rounded",
-    scrubberHeight: "medium",
-    scrubberGlow: true,
-    subColor: "#f5e6d0",
-    subFont: "Georgia",
     subBgStyle: "outline",
   },
 ];
@@ -399,8 +355,12 @@ export interface ThemeSettings {
   subBorderSize: number;
   subMarginY: number;
 
-  // Performance, Library & HUD Customization
+  // Performance, Motion, Library & HUD Customization
   ecoBlur: boolean;
+  motionPreset: "crisp" | "minimal" | "instant";
+  autoEcoOnBattery: boolean;
+  uiDensity: "compact" | "comfortable" | "spacious";
+  uiSurfaceContrast: "balanced" | "high" | "stealth";
   libraryDensity: "compact" | "comfortable" | "spacious";
   libraryStartupTab: "hub" | "movies" | "series" | "music" | "collections";
   launchToLibrary: boolean;
@@ -441,6 +401,10 @@ export const DEFAULT_THEME: ThemeSettings = {
   subBorderSize: 3,
   subMarginY: 65,
   ecoBlur: false,
+  motionPreset: "crisp",
+  autoEcoOnBattery: true,
+  uiDensity: "comfortable",
+  uiSurfaceContrast: "balanced",
   libraryDensity: "comfortable",
   libraryStartupTab: "hub",
   launchToLibrary: false,
@@ -477,7 +441,7 @@ export function getAccessibleTextColor(hexColor: string): "#0a0a0a" | "#ffffff" 
   }
 }
 
-function applyCssVariables(theme: ThemeSettings) {
+function applyCssVariables(theme: ThemeSettings, batteryEcoActive = false) {
   const root = document.documentElement;
   root.style.setProperty("--accent", theme.accentColor);
   root.style.setProperty("--accent-hover", theme.accentHover);
@@ -498,8 +462,15 @@ function applyCssVariables(theme: ThemeSettings) {
       : theme.uiRounded === "pill"
       ? "9999px"
       : "18px";
+  const fieldRadiusVal =
+    theme.uiRounded === "sharp"
+      ? "2px"
+      : theme.uiRounded === "pill"
+      ? "16px"
+      : "10px";
   root.style.setProperty("--ui-radius", radiusVal);
   root.style.setProperty("--ui-radius-pill", pillRadiusVal);
+  root.style.setProperty("--ui-field-radius", fieldRadiusVal);
 
   // Glass backdrop variables
   let baseRgb: string;
@@ -533,7 +504,8 @@ function applyCssVariables(theme: ThemeSettings) {
       break;
   }
 
-  if (theme.ecoBlur) {
+  const effectiveEcoBlur = theme.ecoBlur || (theme.autoEcoOnBattery && batteryEcoActive);
+  if (effectiveEcoBlur) {
     blur = 0;
     opacity = Math.max(opacity, 0.94);
   }
@@ -552,6 +524,71 @@ function applyCssVariables(theme: ThemeSettings) {
     // subtle
     root.style.setProperty("--ui-border", "1px solid rgba(255, 255, 255, 0.1)");
     root.style.setProperty("--ui-border-glow", "none");
+  }
+
+  // Surface contrast & field tokens
+  const contrast = theme.uiSurfaceContrast ?? "balanced";
+  if (contrast === "high") {
+    root.style.setProperty("--ui-field-bg", "rgba(255, 255, 255, 0.08)");
+    root.style.setProperty("--ui-field-hover", "rgba(255, 255, 255, 0.13)");
+    root.style.setProperty("--ui-field-border", "rgba(255, 255, 255, 0.22)");
+    root.style.setProperty("--ui-card-bg", "rgba(255, 255, 255, 0.05)");
+  } else if (contrast === "stealth") {
+    root.style.setProperty("--ui-field-bg", "rgba(255, 255, 255, 0.025)");
+    root.style.setProperty("--ui-field-hover", "rgba(255, 255, 255, 0.055)");
+    root.style.setProperty("--ui-field-border", "rgba(255, 255, 255, 0.07)");
+    root.style.setProperty("--ui-card-bg", "rgba(255, 255, 255, 0.015)");
+  } else {
+    root.style.setProperty("--ui-field-bg", "rgba(255, 255, 255, 0.05)");
+    root.style.setProperty("--ui-field-hover", "rgba(255, 255, 255, 0.09)");
+    root.style.setProperty("--ui-field-border", "rgba(255, 255, 255, 0.12)");
+    root.style.setProperty("--ui-card-bg", "rgba(255, 255, 255, 0.03)");
+  }
+
+  // Density tokens
+  const density = theme.uiDensity ?? "comfortable";
+  root.dataset.density = density;
+  if (density === "compact") {
+    root.style.setProperty("--ui-field-py", "0.375rem");
+    root.style.setProperty("--ui-field-px", "0.625rem");
+  } else if (density === "spacious") {
+    root.style.setProperty("--ui-field-py", "0.625rem");
+    root.style.setProperty("--ui-field-px", "0.875rem");
+  } else {
+    root.style.setProperty("--ui-field-py", "0.5rem");
+    root.style.setProperty("--ui-field-px", "0.75rem");
+  }
+
+  // Motion Craft timing & easing tokens (power-aware)
+  let effectiveMotion = theme.motionPreset ?? "crisp";
+  if (theme.autoEcoOnBattery && batteryEcoActive && effectiveMotion === "crisp") {
+    effectiveMotion = "minimal";
+  }
+  root.dataset.motion = effectiveMotion;
+
+  root.style.setProperty("--ease-entrance", "cubic-bezier(0.16, 1, 0.3, 1)");
+  root.style.setProperty("--ease-exit", "cubic-bezier(0.32, 0, 0.67, 0)");
+  root.style.setProperty("--ease-move", "cubic-bezier(0.76, 0, 0.24, 1)");
+  root.style.setProperty("--ease-press", "cubic-bezier(0.2, 0, 0, 1)");
+
+  if (effectiveMotion === "instant") {
+    root.style.setProperty("--t-press", "0ms");
+    root.style.setProperty("--t-popover-enter", "0ms");
+    root.style.setProperty("--t-popover-exit", "0ms");
+    root.style.setProperty("--t-modal-enter", "0ms");
+    root.style.setProperty("--t-stagger", "0ms");
+  } else if (effectiveMotion === "minimal") {
+    root.style.setProperty("--t-press", "80ms");
+    root.style.setProperty("--t-popover-enter", "120ms");
+    root.style.setProperty("--t-popover-exit", "90ms");
+    root.style.setProperty("--t-modal-enter", "140ms");
+    root.style.setProperty("--t-stagger", "0ms");
+  } else {
+    root.style.setProperty("--t-press", "110ms");
+    root.style.setProperty("--t-popover-enter", "180ms");
+    root.style.setProperty("--t-popover-exit", "130ms");
+    root.style.setProperty("--t-modal-enter", "220ms");
+    root.style.setProperty("--t-stagger", "30ms");
   }
 }
 
@@ -653,6 +690,8 @@ export async function syncSubtitlesToMpv(theme: ThemeSettings) {
 }
 
 interface ThemeStoreState extends ThemeSettings {
+  batteryEcoActive: boolean;
+  setBatteryEcoActive: (active: boolean) => void;
   initializeTheme: () => Promise<void>;
   applyThemePreset: (presetId: string) => Promise<void>;
   setAccentPreset: (presetId: string) => Promise<void>;
@@ -680,13 +719,21 @@ interface ThemeStoreState extends ThemeSettings {
   deleteCustomTheme: (id: string) => Promise<void>;
   applyCustomTheme: (id: string) => Promise<void>;
   exportThemeJson: () => string;
-  importThemeJson: (jsonStr: string) => Promise<boolean>;
+  exportThemeShareCode: (customThemeId?: string) => string;
+  importThemeJson: (jsonOrCode: string, options?: { saveAsPreset?: boolean }) => Promise<{ ok: boolean; name?: string }>;
   updateUiSettings: (patch: Partial<ThemeSettings>) => Promise<void>;
   resetTheme: () => Promise<void>;
 }
 
 export const useThemeStore = create<ThemeStoreState>((set, get) => ({
   ...DEFAULT_THEME,
+  batteryEcoActive: false,
+
+  setBatteryEcoActive: (active: boolean) => {
+    if (get().batteryEcoActive === active) return;
+    set({ batteryEcoActive: active });
+    applyCssVariables(get(), active);
+  },
 
   initializeTheme: async () => {
     try {
@@ -694,14 +741,14 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => ({
       if (saved && typeof saved === "object") {
         const merged: ThemeSettings = { ...DEFAULT_THEME, ...saved };
         set(merged);
-        applyCssVariables(merged);
+        applyCssVariables(merged, get().batteryEcoActive);
         await syncSubtitlesToMpv(merged);
         return;
       }
     } catch (err) {
       console.warn("Failed to load user theme settings:", err);
     }
-    applyCssVariables(DEFAULT_THEME);
+    applyCssVariables(DEFAULT_THEME, get().batteryEcoActive);
   },
 
   applyThemePreset: async (presetId: string) => {
@@ -923,6 +970,10 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => ({
         subBorderColor: current.subBorderColor,
         subBorderSize: current.subBorderSize,
         subMarginY: current.subMarginY,
+        motionPreset: current.motionPreset,
+        uiDensity: current.uiDensity,
+        uiSurfaceContrast: current.uiSurfaceContrast,
+        ecoBlur: current.ecoBlur,
       },
     };
     const nextList = [...(current.customThemes || []), newProfile];
@@ -980,16 +1031,83 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => ({
         subBorderColor: s.subBorderColor,
         subBorderSize: s.subBorderSize,
         subMarginY: s.subMarginY,
+        motionPreset: s.motionPreset,
+        uiDensity: s.uiDensity,
+        uiSurfaceContrast: s.uiSurfaceContrast,
+        ecoBlur: s.ecoBlur,
       },
     };
     return JSON.stringify(exportData, null, 2);
   },
 
-  importThemeJson: async (jsonStr: string) => {
+  exportThemeShareCode: (customThemeId?: string) => {
+    const s = get();
+    const profile = customThemeId
+      ? (s.customThemes || []).find((t) => t.id === customThemeId)
+      : undefined;
+    const src = profile ? { ...s, ...profile.settings } : s;
+    const payload = {
+      v: 1,
+      n: profile?.name || "Eytaa Custom Theme",
+      t: {
+        accentColor: src.accentColor,
+        accentHover: src.accentHover,
+        accentGlow: src.accentGlow,
+        accentText: src.accentText,
+        glassStyle: src.glassStyle,
+        glassOpacity: src.glassOpacity,
+        glassBlur: src.glassBlur,
+        glassBorder: src.glassBorder,
+        controlBarStyle: src.controlBarStyle,
+        uiRounded: src.uiRounded,
+        scrubberGlow: src.scrubberGlow,
+        scrubberGlowIntensity: src.scrubberGlowIntensity,
+        scrubberHeight: src.scrubberHeight,
+        showChapterMarkers: src.showChapterMarkers,
+        subFont: src.subFont,
+        subSize: src.subSize,
+        subColor: src.subColor,
+        subBold: src.subBold,
+        subItalic: src.subItalic,
+        subBgStyle: src.subBgStyle,
+        subBgColor: src.subBgColor,
+        subBorderColor: src.subBorderColor,
+        subBorderSize: src.subBorderSize,
+        subMarginY: src.subMarginY,
+        motionPreset: src.motionPreset,
+        uiDensity: src.uiDensity,
+        uiSurfaceContrast: src.uiSurfaceContrast,
+        ecoBlur: src.ecoBlur,
+      },
+    };
+    const json = JSON.stringify(payload);
+    const bytes = new TextEncoder().encode(json);
+    let bin = "";
+    bytes.forEach((b) => {
+      bin += String.fromCharCode(b);
+    });
+    return `EYTAA1:${btoa(bin)}`;
+  },
+
+  importThemeJson: async (jsonOrCode: string, options?: { saveAsPreset?: boolean }) => {
     try {
-      const parsed = JSON.parse(jsonStr);
-      const incoming = parsed.theme || parsed;
-      if (!incoming || typeof incoming !== "object") return false;
+      const trimmed = jsonOrCode.trim();
+      let parsed: Record<string, any>;
+      if (trimmed.startsWith("EYTAA1:")) {
+        const b64 = trimmed.slice("EYTAA1:".length).trim();
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) {
+          bytes[i] = bin.charCodeAt(i);
+        }
+        parsed = JSON.parse(new TextDecoder().decode(bytes));
+      } else {
+        parsed = JSON.parse(trimmed);
+      }
+
+      const incoming = parsed.theme || parsed.t || parsed;
+      const incomingName: string | undefined = parsed.name || parsed.n;
+      if (!incoming || typeof incoming !== "object") return { ok: false };
 
       const updated: Partial<ThemeSettings> = {
         accentId: "custom",
@@ -1017,30 +1135,38 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => ({
         subBorderColor: incoming.subBorderColor || get().subBorderColor,
         subBorderSize: incoming.subBorderSize ?? get().subBorderSize,
         subMarginY: incoming.subMarginY ?? get().subMarginY,
+        motionPreset: incoming.motionPreset || get().motionPreset,
+        uiDensity: incoming.uiDensity || get().uiDensity,
+        uiSurfaceContrast: incoming.uiSurfaceContrast || get().uiSurfaceContrast,
+        ecoBlur: incoming.ecoBlur ?? get().ecoBlur,
       };
 
       set(updated);
+      if (options?.saveAsPreset) {
+        const presetName = incomingName?.trim() || "Shared Theme";
+        await get().saveCustomTheme(presetName);
+      }
       const full = { ...get(), ...updated };
-      applyCssVariables(full);
+      applyCssVariables(full, get().batteryEcoActive);
       await syncSubtitlesToMpv(full);
       await storageService.setPreference("userThemeSettings", full);
-      return true;
+      return { ok: true, name: incomingName };
     } catch (e) {
-      console.warn("Failed to import theme JSON:", e);
-      return false;
+      console.warn("Failed to import theme:", e);
+      return { ok: false };
     }
   },
 
   updateUiSettings: async (patch: Partial<ThemeSettings>) => {
     set(patch);
     const full = { ...get(), ...patch };
-    applyCssVariables(full);
+    applyCssVariables(full, get().batteryEcoActive);
     await storageService.setPreference("userThemeSettings", full);
   },
 
   resetTheme: async () => {
     set(DEFAULT_THEME);
-    applyCssVariables(DEFAULT_THEME);
+    applyCssVariables(DEFAULT_THEME, get().batteryEcoActive);
     await syncSubtitlesToMpv(DEFAULT_THEME);
     await storageService.setPreference("userThemeSettings", DEFAULT_THEME);
   },
