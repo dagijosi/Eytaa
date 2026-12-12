@@ -12,6 +12,7 @@ import { globalShortcutsService } from "../../services/shortcuts/globalShortcuts
 import { initializeMediaSession } from "../../services/system/mediaSessionService";
 import { formatMediaTitle } from "../../utils/mediaTitle";
 import { libraryService } from "../../services/library/libraryService";
+import { traktService } from "../../services/integrations/traktService";
 import type {
   PlayerStore,
   PlaybackSlice,
@@ -26,6 +27,8 @@ import {
 import { formatSeconds } from "../../components/controlBar/shared";
 
 let activeLoadSequence = 0;
+let isOpeningFile = false;
+let handledEofForLoadSeq = -1;
 let lastAutoSavedTime = 0;
 let lastAutoSavedFile = "";
 
@@ -66,6 +69,7 @@ export const createPlaybackSlice: StateCreator<
     // Next Episode binge overlay detection (20s before video ends)
     const store = get();
     if (
+      !isOpeningFile &&
       store.autoplayNextEpisodeEnabled &&
       state.status === "playing" &&
       state.duration > 60 &&
@@ -168,6 +172,7 @@ export const createPlaybackSlice: StateCreator<
         savedPreventSleep,
         savedAutoBatterySaver,
         savedMinimizeToTray,
+        savedAutoSkipIntro,
       ] = await Promise.all([
         storageService.getPreference<number>("volume"),
         storageService.getRecentFiles(15),
@@ -195,6 +200,7 @@ export const createPlaybackSlice: StateCreator<
         storageService.getPreference<boolean>("preventSleepDuringPlayback"),
         storageService.getPreference<boolean>("autoBatterySaver"),
         storageService.getPreference<boolean>("minimizeToTray"),
+        storageService.getPreference<boolean>("autoSkipIntro"),
       ]);
 
       const eqGainsToApply = Array.isArray(savedEqGains) && savedEqGains.length === 10
@@ -218,6 +224,9 @@ export const createPlaybackSlice: StateCreator<
       }
       if (typeof savedAutoBatterySaver === "boolean") {
         set({ autoBatterySaver: savedAutoBatterySaver });
+      }
+      if (typeof savedAutoSkipIntro === "boolean") {
+        set({ autoSkipIntro: savedAutoSkipIntro });
       }
       if (typeof savedMinimizeToTray === "boolean") {
         set({ minimizeToTray: savedMinimizeToTray });
@@ -285,18 +294,28 @@ export const createPlaybackSlice: StateCreator<
 
       // Listen for natural end of playback or playback errors
       playerService.onEndFile(async (reason) => {
+        if (isOpeningFile) return;
+        const loadSeqAtEnd = activeLoadSequence;
+
         if (reason === "eof") {
+          if (handledEofForLoadSeq === loadSeqAtEnd) return;
+          handledEofForLoadSeq = loadSeqAtEnd;
+          set({ nextEpisodePrompt: null });
+
           const currentMedia = get();
           const filePath = currentMedia.mediaMetadata?.filePath;
           if (filePath) {
             try {
               await libraryService.setWatchedStatus(filePath, true);
               const recent = await storageService.getRecentFiles(15);
+              if (activeLoadSequence !== loadSeqAtEnd || isOpeningFile) return;
               set({ recentFiles: recent });
             } catch (err) {
               console.warn("Failed to update watched status on EOF:", err);
             }
           }
+
+          if (activeLoadSequence !== loadSeqAtEnd || isOpeningFile) return;
 
           const { autoPlayNext, playlist, currentPlaylistIndex, repeatMode } =
             get();
@@ -315,6 +334,7 @@ export const createPlaybackSlice: StateCreator<
             }
           }
         } else if (reason === "error") {
+          if (activeLoadSequence !== loadSeqAtEnd || isOpeningFile) return;
           get().showOSD("Playback error: file damaged or unsupported stream");
           const { autoPlayNext, playlist, currentPlaylistIndex } = get();
           if (autoPlayNext && playlist.length > 1) {
@@ -436,14 +456,20 @@ export const createPlaybackSlice: StateCreator<
       },
     ) => {
       const seq = ++activeLoadSequence;
+      isOpeningFile = true;
+      try {
 
-      // Reset A-B Loop, Next Episode prompt, and Secondary Subtitle on new file
+      // Reset A-B Loop, Next Episode prompt, Secondary Subtitle, and Zoom/Pan on new file
       set({
         abLoop: { a: null, b: null },
         nextEpisodePrompt: null,
         secondarySubtitleTrackId: null,
+        videoZoom: 0,
+        videoPanX: 0,
+        videoPanY: 0,
       });
       playerService.setAbLoop(null, null).catch(() => {});
+      playerService.resetVideoZoomPan().catch(() => {});
 
       // Save progress of currently playing media before opening a new file
       const currentMedia = get();
@@ -571,6 +597,11 @@ export const createPlaybackSlice: StateCreator<
       } catch (err) {
         console.warn("Failed to check sibling episodes:", err);
       }
+      } finally {
+        if (seq === activeLoadSequence) {
+          isOpeningFile = false;
+        }
+      }
     },
 
     openMultipleFiles: async (paths: string[], options?: { clearQueue?: boolean }) => {
@@ -598,6 +629,11 @@ export const createPlaybackSlice: StateCreator<
 
     play: async () => {
       await playerService.play();
+      const current = get();
+      if (current.mediaMetadata?.title && current.duration > 0) {
+        const pct = (current.currentTime / current.duration) * 100;
+        void traktService.scrobble("start", current.mediaMetadata.title, pct);
+      }
     },
 
     pause: async () => {
@@ -610,6 +646,10 @@ export const createPlaybackSlice: StateCreator<
           current.currentTime,
           current.duration,
         );
+      }
+      if (current.mediaMetadata?.title && current.duration > 0) {
+        const pct = (current.currentTime / current.duration) * 100;
+        void traktService.scrobble("pause", current.mediaMetadata.title, pct);
       }
     },
 
@@ -631,6 +671,10 @@ export const createPlaybackSlice: StateCreator<
           current.duration,
         );
       }
+      if (current.mediaMetadata?.title && current.duration > 0) {
+        const pct = (current.currentTime / current.duration) * 100;
+        void traktService.scrobble("stop", current.mediaMetadata.title, pct);
+      }
       await playerService.stop();
     },
 
@@ -639,8 +683,16 @@ export const createPlaybackSlice: StateCreator<
     },
 
     seekRelative: async (deltaSeconds: number) => {
-      const current = get().currentTime;
-      const target = Math.max(0, current + deltaSeconds);
+      const { status, currentTime } = get();
+      if (
+        isOpeningFile ||
+        status === "idle" ||
+        status === "stopped" ||
+        status === "loading"
+      ) {
+        return;
+      }
+      const target = Math.max(0, currentTime + deltaSeconds);
       await playerService.seek(target);
       get().triggerSkipAnimation(deltaSeconds);
     },
@@ -904,6 +956,7 @@ export const createPlaybackSlice: StateCreator<
     },
 
     playNextEpisodePrompt: async () => {
+      if (isOpeningFile) return;
       const prompt = get().nextEpisodePrompt;
       if (!prompt) return;
       set({ nextEpisodePrompt: null });
@@ -962,14 +1015,50 @@ export const createPlaybackSlice: StateCreator<
       get().showOSD("Bookmark removed");
     },
 
-    openUrl: async (url: string) => {
+    videoZoom: 0,
+    videoPanX: 0,
+    videoPanY: 0,
+
+    frameStep: async () => {
+      await playerService.frameStep();
+      get().showOSD("Frame +1");
+    },
+
+    frameBackStep: async () => {
+      await playerService.frameBackStep();
+      get().showOSD("Frame -1");
+    },
+
+    zoomVideo: async (delta: number) => {
+      const next = Math.max(-0.5, Math.min(2.0, Math.round((get().videoZoom + delta) * 100) / 100));
+      set({ videoZoom: next });
+      await playerService.setVideoZoom(next);
+      const pct = Math.round(Math.pow(2, next) * 100);
+      get().showOSD(`Zoom: ${pct}%`);
+    },
+
+    panVideo: async (dx: number, dy: number) => {
+      const nextX = Math.max(-0.5, Math.min(0.5, get().videoPanX + dx));
+      const nextY = Math.max(-0.5, Math.min(0.5, get().videoPanY + dy));
+      set({ videoPanX: nextX, videoPanY: nextY });
+      await playerService.setVideoPan(nextX, nextY);
+    },
+
+    resetVideoZoom: async () => {
+      set({ videoZoom: 0, videoPanX: 0, videoPanY: 0 });
+      await playerService.resetVideoZoomPan();
+      get().showOSD("Zoom: 100% (Reset)");
+    },
+
+    openUrl: async (url: string, options?: { title?: string; audioUrl?: string; userAgent?: string }) => {
       const trimmed = url.trim();
       if (!trimmed) return;
       const target = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)
         ? trimmed
         : `https://${trimmed}`;
+      const displayTitle = options?.title || target;
       try {
-        await playerService.openStream(target);
+        await playerService.openStream(target, options);
         const currentPlaylist = get().playlist;
         const existingIdx = currentPlaylist.findIndex(
           (item) => item.filePath === target,
@@ -978,7 +1067,7 @@ export const createPlaybackSlice: StateCreator<
           const newItem: PlaylistItem = {
             id: `${Date.now()}-${Math.random()}`,
             filePath: target,
-            title: target,
+            title: displayTitle,
           };
           set({
             playlist: [...currentPlaylist, newItem],
@@ -987,7 +1076,7 @@ export const createPlaybackSlice: StateCreator<
         } else {
           set({ currentPlaylistIndex: existingIdx });
         }
-        get().showOSD(`Streaming: ${target}`);
+        get().showOSD(`Streaming: ${displayTitle}`);
       } catch (err) {
         console.warn("Failed to open stream:", err);
         get().showOSD("Failed to open network stream");

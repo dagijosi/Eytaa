@@ -125,7 +125,7 @@ export interface PlaybackSlice extends PlayerState {
   setAutoplayNextEpisodeEnabled: (enabled: boolean) => Promise<void>;
   showStats: boolean;
   toggleStats: (enabled?: boolean) => void;
-  openUrl: (url: string) => Promise<void>;
+  openUrl: (url: string, options?: { title?: string; audioUrl?: string; userAgent?: string }) => Promise<void>;
   isUrlModalOpen: boolean;
   toggleUrlModal: (open?: boolean) => void;
   // Scene Bookmarks
@@ -133,6 +133,15 @@ export interface PlaybackSlice extends PlayerState {
   loadBookmarks: (filePath: string) => Promise<void>;
   addBookmark: (label?: string) => Promise<void>;
   deleteBookmark: (id: number) => Promise<void>;
+  // Frame-by-frame & Zoom/Pan
+  videoZoom: number;
+  videoPanX: number;
+  videoPanY: number;
+  frameStep: () => Promise<void>;
+  frameBackStep: () => Promise<void>;
+  zoomVideo: (delta: number) => Promise<void>;
+  panVideo: (dx: number, dy: number) => Promise<void>;
+  resetVideoZoom: () => Promise<void>;
   dispose: () => Promise<void>;
 }
 
@@ -226,6 +235,8 @@ export interface SettingsSlice {
   setMinimizeToTray: (enabled: boolean) => Promise<void>;
   isOnBattery: boolean;
   setIsOnBattery: (onBattery: boolean) => void;
+  autoSkipIntro: boolean;
+  setAutoSkipIntro: (enabled: boolean) => Promise<void>;
 }
 
 export interface UiSlice {
@@ -247,6 +258,8 @@ export interface UiSlice {
   toggleLibraryModal: (open?: boolean) => void;
   isCommandPaletteOpen: boolean;
   toggleCommandPalette: (open?: boolean) => void;
+  isTranscriptOpen: boolean;
+  toggleTranscriptDrawer: (open?: boolean) => void;
   videoFitMode: "fit" | "fill" | "stretch";
   setVideoFitMode: (mode: "fit" | "fill" | "stretch") => Promise<void>;
   cycleVideoFitMode: () => Promise<void>;

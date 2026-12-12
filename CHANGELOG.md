@@ -4,6 +4,23 @@ All notable changes to **EYTAA** will be documented in this file.
 
 ---
 
+## [0.3.4] - 2026-12-12
+
+### ✨ New Features & Integrations
+- **Music Mode & Album Grouping (`MusicModeOverlay`, `musicGrouping`)**: Added a dedicated music playback overlay and artist/album grouping from folder hierarchy.
+- **Chapter Skip Overlay (`SkipChapterOverlay`, `chapterSkip`)**: Added automatic detection and one-click skipping for Opening/Intro and Ending Credits chapters.
+- **Interactive Subtitle Transcript Drawer (`SubtitleTranscriptDrawer`, `subtitleParser`)**: Added searchable SRT/ASS subtitle transcript parsing and drawer navigation.
+- **Media Server & Tracking Integrations (`jellyfinService`, `traktService`)**: Added Jellyfin streaming/library integration and Trakt scrobbling support.
+- **URL Stream Enhancements (`OpenUrlModal`)**: Expanded stream opening options for network and integration playback.
+
+### 🐛 Bug Fixes
+- **Episode Autoplay Race Condition (`mpvPlayerService`, `playbackSlice`)**: Fixed an issue where rapid forward skipping near the end of an episode could re-arm EOF and advance the playlist twice (e.g., jumping from Episode 5 straight to Episode 7). Guarded `seek()` at EOF, `seekRelative()` during loading, `NextEpisodeOverlay`, and `onEndFile` with `activeLoadSequence` and in-flight load tracking.
+
+### 🧪 Testing & Tooling
+- **Unit Test Suite (`npm test`)**: Added unit tests for `audioFilter`, `chapterSkip`, `mediaTitle`, `musicGrouping`, and `subtitleParser`.
+
+---
+
 ## [0.3.3] - 2026-11-30
 
 ### 🔗 Shareable Collections & Watched Progress

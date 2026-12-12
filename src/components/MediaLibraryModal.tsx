@@ -37,8 +37,12 @@ import {
   FolderHeart,
   CheckSquare,
   Shuffle,
+  Disc3,
+  ArrowLeft,
+  Loader2,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
@@ -67,6 +71,7 @@ import {
   LibraryCardContextMenu,
   LibraryContextMenuState,
 } from "./mediaCenter/LibraryCardContextMenu";
+import { groupMusicByArtist, type MusicArtistGroup } from "../utils/musicGrouping";
 
 const WatchReportDashboard = lazy(() =>
   import("./mediaCenter/WatchReportDashboard").then((m) => ({
@@ -356,6 +361,8 @@ export function MediaLibraryModal() {
   const [collectionsList, setCollectionsList] = useState<Array<{ id: number; name: string }>>([]);
   const [contextMenu, setContextMenu] = useState<LibraryContextMenuState | null>(null);
   const [appVersion, setAppVersion] = useState<string>("");
+  const [musicGroupMode, setMusicGroupMode] = useState<"artists" | "tracks">("artists");
+  const [inspectingArtistKey, setInspectingArtistKey] = useState<string | null>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -399,6 +406,12 @@ export function MediaLibraryModal() {
   const [scanProgress, setScanProgress] = useState<ScanProgressPayload | null>(null);
   const [isCleaningCache, setIsCleaningCache] = useState(false);
   const [isReclassifying, setIsReclassifying] = useState(false);
+  const [trailerStatus, setTrailerStatus] = useState<{
+    state: "loading" | "error";
+    title: string;
+    message: string;
+  } | null>(null);
+  const trailerReqSeqRef = useRef(0);
 
   // Refs for virtualized scrolling
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -659,9 +672,12 @@ export function MediaLibraryModal() {
     void refreshCollectionsList();
   }, [isLibraryOpen, activeTab, refreshCollectionsList]);
 
+  const latestItemsRef = useRef(items);
+  latestItemsRef.current = items;
+
   useEffect(() => {
     if (!isLibraryOpen || (autoBatterySaver && isOnBattery)) return;
-    const unprobed = items
+    const unprobed = latestItemsRef.current
       .filter((i) => i.media_type === "video" && !i.height && !i.video_codec)
       .slice(0, 5);
     if (unprobed.length === 0) return;
@@ -1004,6 +1020,59 @@ export function MediaLibraryModal() {
 
     return result;
   }, [movies, watchFilter, favoritesOnly, resolutionFilter, sortBy]);
+
+  const musicArtists = useMemo(() => groupMusicByArtist(filteredMusic), [filteredMusic]);
+
+  const inspectingArtist: MusicArtistGroup | null = useMemo(() => {
+    if (!inspectingArtistKey) return null;
+    return musicArtists.find((a) => a.key === inspectingArtistKey) || null;
+  }, [inspectingArtistKey, musicArtists]);
+
+  const handleWatchTrailer = useCallback(
+    async (item: LibraryItem) => {
+      const cleanTitle = (item.series_name || item.title).replace(/\s*\(\d{4}\)\s*$/, "").trim();
+      const query = `ytsearch1:${cleanTitle} ${item.year || ""} official trailer`.trim();
+      const seq = ++trailerReqSeqRef.current;
+      setTrailerStatus({
+        state: "loading",
+        title: cleanTitle,
+        message: "Searching YouTube via yt-dlp...",
+      });
+      try {
+        const res = await invoke<{
+          title: string;
+          stream_url: string;
+          audio_url?: string | null;
+          user_agent?: string | null;
+        }>("resolve_ytdlp_stream", {
+          url: query,
+          maxHeight: 1080,
+        });
+        if (trailerReqSeqRef.current !== seq) return;
+        setTrailerStatus({
+          state: "loading",
+          title: cleanTitle,
+          message: `Opening "${res.title}"...`,
+        });
+        toggleLibraryModal(false);
+        setTrailerStatus(null);
+        await usePlayerStore.getState().openUrl(res.stream_url, {
+          title: `${cleanTitle} — Trailer`,
+          audioUrl: res.audio_url ?? undefined,
+          userAgent: res.user_agent ?? undefined,
+        });
+      } catch (err) {
+        if (trailerReqSeqRef.current !== seq) return;
+        console.warn("Trailer lookup failed:", err);
+        setTrailerStatus({
+          state: "error",
+          title: cleanTitle,
+          message: String(err),
+        });
+      }
+    },
+    [toggleLibraryModal],
+  );
 
   // Scan folder handler
   const handleScanFolder = async (folderPath: string) => {
@@ -2326,9 +2395,39 @@ export function MediaLibraryModal() {
           /* TAB: MUSIC */
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-6 py-4 space-y-4 relative">
             <div className="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-white/5">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="flex items-center gap-1 p-0.5 rounded-xl bg-white/5 border border-white/10">
+                  {(
+                    [
+                      { id: "artists", label: "Artists & Albums" },
+                      { id: "tracks", label: "All Tracks" },
+                    ] as const
+                  ).map((mode) => (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => {
+                        setMusicGroupMode(mode.id);
+                        setInspectingArtistKey(null);
+                      }}
+                      style={
+                        musicGroupMode === mode.id
+                          ? { backgroundColor: accentColor, color: accentText }
+                          : undefined
+                      }
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                        musicGroupMode === mode.id
+                          ? "shadow-sm"
+                          : "text-neutral-400 hover:text-white"
+                      }`}
+                    >
+                      {mode.label}
+                    </button>
+                  ))}
+                </div>
+
                 {[
-                  { id: "all", label: "All Tracks" },
+                  { id: "all", label: "All" },
                   { id: "unwatched", label: "Unplayed" },
                   { id: "watched", label: "Played" },
                 ].map((f) => (
@@ -2369,6 +2468,128 @@ export function MediaLibraryModal() {
                 <p className="text-xs text-neutral-500">
                   Add a folder containing audio files (mp3, flac, wav, m4a) to see them here.
                 </p>
+              </div>
+            ) : musicGroupMode === "artists" && inspectingArtist ? (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setInspectingArtistKey(null)}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-neutral-200 cursor-pointer transition"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <span>All Artists</span>
+                    </button>
+                    <div>
+                      <h3 className="text-lg font-bold text-white">{inspectingArtist.artist}</h3>
+                      <p className="text-xs text-neutral-400">
+                        {inspectingArtist.albums.length} album(s) • {inspectingArtist.tracks.length} track(s)
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (inspectingArtist.tracks.length === 0) return;
+                      void openFile(inspectingArtist.tracks[0].file_path, {
+                        clearQueue: true,
+                        queueEpisodes: inspectingArtist.tracks.slice(1).map((t) => t.file_path),
+                      });
+                      toggleLibraryModal(false);
+                    }}
+                    style={{ backgroundColor: accentColor, color: accentText }}
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold hover:brightness-110 transition cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>Play All</span>
+                  </button>
+                </div>
+
+                {inspectingArtist.albums.map((alb) => (
+                  <div key={alb.album} className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 space-y-2.5">
+                    <div className="flex items-center justify-between border-b border-white/10 pb-2">
+                      <div className="flex items-center gap-2">
+                        <Disc3 className="w-4 h-4" style={{ color: accentColor }} />
+                        <span className="text-sm font-bold text-white">{alb.album}</span>
+                        <span className="text-xs text-neutral-500 font-mono">
+                          ({alb.tracks.length} tracks)
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (alb.tracks.length === 0) return;
+                          void openFile(alb.tracks[0].file_path, {
+                            clearQueue: true,
+                            queueEpisodes: alb.tracks.slice(1).map((t) => t.file_path),
+                          });
+                          toggleLibraryModal(false);
+                        }}
+                        className="text-xs font-semibold text-neutral-300 hover:text-white px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 transition cursor-pointer"
+                      >
+                        Play Album
+                      </button>
+                    </div>
+                    <div className="divide-y divide-white/5">
+                      {alb.tracks.map((track, idx) => (
+                        <div
+                          key={track.file_path}
+                          onClick={() => handlePlayItem(track.file_path)}
+                          onContextMenu={(e) => {
+                            e.preventDefault();
+                            handleOpenContextMenu(track, e.clientX, e.clientY);
+                          }}
+                          className="flex items-center justify-between py-2 px-2 rounded-lg hover:bg-white/5 cursor-pointer transition group"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="text-xs font-mono text-neutral-500 w-5 text-right shrink-0">
+                              {idx + 1}
+                            </span>
+                            <span className="text-xs font-medium text-neutral-200 group-hover:text-white truncate">
+                              {track.title}
+                            </span>
+                          </div>
+                          <span className="text-xs font-mono text-neutral-500 shrink-0">
+                            {track.duration ? formatDuration(track.duration) : "--:--"}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : musicGroupMode === "artists" ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                {musicArtists.map((artist) => (
+                  <button
+                    key={artist.key}
+                    type="button"
+                    onClick={() => setInspectingArtistKey(artist.key)}
+                    className="group text-left rounded-2xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 hover:border-white/20 p-4 transition flex flex-col gap-3 cursor-pointer"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div
+                        className="w-11 h-11 rounded-xl flex items-center justify-center border border-white/10 bg-neutral-900"
+                        style={{ color: accentColor }}
+                      >
+                        <Disc3 className="w-5 h-5" />
+                      </div>
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-white/10 text-neutral-300">
+                        {artist.albums.length} album{artist.albums.length === 1 ? "" : "s"}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-white truncate group-hover:brightness-110">
+                        {artist.artist}
+                      </h3>
+                      <p className="text-xs text-neutral-400 mt-0.5">
+                        {artist.tracks.length} track{artist.tracks.length === 1 ? "" : "s"} •{" "}
+                        {formatDuration(artist.totalDuration)}
+                      </p>
+                    </div>
+                  </button>
+                ))}
               </div>
             ) : viewMode === "grid" ? (
               <VirtualizedMediaGrid
@@ -3136,6 +3357,42 @@ export function MediaLibraryModal() {
         episodesCount={editingSeriesInfo?.episodesCount}
       />
 
+      {/* Visible Trailer Fetching / Error Toast inside Library Modal */}
+      {trailerStatus && (
+        <div className="fixed bottom-5 right-5 z-[95] max-w-sm rounded-2xl bg-neutral-900/95 border border-white/15 backdrop-blur-xl shadow-2xl px-4 py-3 flex items-center gap-3 animate-in fade-in slide-in-from-bottom-3 duration-150">
+          {trailerStatus.state === "loading" ? (
+            <Loader2 className="w-4 h-4 animate-spin shrink-0" style={{ color: accentColor }} />
+          ) : (
+            <Film className="w-4 h-4 text-rose-400 shrink-0" />
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="text-xs font-bold text-white truncate">
+              {trailerStatus.state === "loading"
+                ? `Fetching Trailer: ${trailerStatus.title}`
+                : `Trailer Failed: ${trailerStatus.title}`}
+            </p>
+            <p
+              className={`text-[11px] truncate ${
+                trailerStatus.state === "error" ? "text-rose-300" : "text-neutral-400"
+              }`}
+              title={trailerStatus.message}
+            >
+              {trailerStatus.message}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              trailerReqSeqRef.current++;
+              setTrailerStatus(null);
+            }}
+            className="px-2 py-1 rounded-lg text-[11px] font-semibold text-neutral-300 hover:text-white hover:bg-white/10 transition cursor-pointer shrink-0"
+          >
+            {trailerStatus.state === "loading" ? "Cancel" : "Dismiss"}
+          </button>
+        </div>
+      )}
+
       {/* Right-Click / More Actions Context Menu */}
       <LibraryCardContextMenu
         menu={contextMenu}
@@ -3158,6 +3415,7 @@ export function MediaLibraryModal() {
         onEdit={(it) => setEditingItem(it)}
         onRevealInFolder={handleRevealInFolder}
         onDelete={setDeletingItem}
+        onWatchTrailer={handleWatchTrailer}
       />
     </div>
   );

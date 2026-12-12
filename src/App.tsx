@@ -27,6 +27,9 @@ const CommandPalette = lazy(() =>
 import { UpdateCheckToast } from "./components/UpdateCheckToast";
 import { ScreenshotToast } from "./components/ScreenshotToast";
 import { NextEpisodeOverlay } from "./components/NextEpisodeOverlay";
+import { SkipChapterOverlay } from "./components/SkipChapterOverlay";
+import { MusicModeOverlay } from "./components/MusicModeOverlay";
+import { SubtitleTranscriptDrawer } from "./components/SubtitleTranscriptDrawer";
 import { ContextMenu } from "./components/ContextMenu";
 import { TooltipLayer } from "./components/TooltipLayer";
 import { StatsOverlay } from "./components/StatsOverlay";
@@ -102,6 +105,11 @@ export default function App() {
     autoBatterySaver,
     setIsOnBattery,
     duration,
+    frameStep,
+    frameBackStep,
+    zoomVideo,
+    resetVideoZoom,
+    toggleTranscriptDrawer,
   } = usePlayerStore(
     useShallow((s) => ({
       isInitialized: s.isInitialized,
@@ -162,6 +170,11 @@ export default function App() {
       autoBatterySaver: s.autoBatterySaver,
       setIsOnBattery: s.setIsOnBattery,
       duration: s.duration,
+      frameStep: s.frameStep,
+      frameBackStep: s.frameBackStep,
+      zoomVideo: s.zoomVideo,
+      resetVideoZoom: s.resetVideoZoom,
+      toggleTranscriptDrawer: s.toggleTranscriptDrawer,
     })),
   );
 
@@ -221,7 +234,7 @@ export default function App() {
     if (isInitialized) {
       hideSplash();
       if (!usePlayerStore.getState().mediaMetadata && useThemeStore.getState().launchToLibrary) {
-        toggleLibraryModal(true);
+        usePlayerStore.getState().toggleLibraryModal(true);
       }
       return;
     }
@@ -775,6 +788,22 @@ export default function App() {
           e.preventDefault();
           await clearAbLoop();
           break;
+        case "frame-step":
+          e.preventDefault();
+          await frameStep();
+          break;
+        case "frame-back-step":
+          e.preventDefault();
+          await frameBackStep();
+          break;
+        case "zoom-reset":
+          e.preventDefault();
+          await resetVideoZoom();
+          break;
+        case "toggle-transcript":
+          e.preventDefault();
+          toggleTranscriptDrawer();
+          break;
       }
     };
 
@@ -818,9 +847,14 @@ export default function App() {
     setAbLoopA,
     setAbLoopB,
     clearAbLoop,
+    addBookmark,
     isCommandPaletteOpen,
     toggleCommandPalette,
     handleToggleFullscreen,
+    frameStep,
+    frameBackStep,
+    resetVideoZoom,
+    toggleTranscriptDrawer,
     showOSD,
   ]);
 
@@ -831,8 +865,15 @@ export default function App() {
 
     const handleWheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (!scrollVolumeEnabled) return;
       if (status !== "playing" && status !== "paused") return;
+
+      if (e.ctrlKey) {
+        const delta = e.deltaY < 0 ? 0.15 : -0.15;
+        void zoomVideo(delta);
+        return;
+      }
+
+      if (!scrollVolumeEnabled) return;
 
       // Normalize line-based delta modes (deltaMode 1 = lines, 2 = pages)
       const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaMode === 2 ? e.deltaY * 100 : e.deltaY;
@@ -849,7 +890,7 @@ export default function App() {
 
     el.addEventListener("wheel", handleWheel, { passive: false });
     return () => el.removeEventListener("wheel", handleWheel);
-  }, [scrollVolumeEnabled, status, changeVolume]);
+  }, [scrollVolumeEnabled, status, changeVolume, zoomVideo]);
 
   // Custom right-click context menu (replaces the Chromium default menu)
   const handleContextMenu = (e: React.MouseEvent) => {
@@ -1053,6 +1094,15 @@ export default function App() {
 
       {/* Screenshot Captured / Copied Toast */}
       <ScreenshotToast />
+
+      {/* Dedicated Music Mode Mini-UI for audio tracks */}
+      <MusicModeOverlay />
+
+      {/* Searchable Subtitle Transcript Drawer */}
+      <SubtitleTranscriptDrawer />
+
+      {/* Smart Skip Intro / Credits Pill */}
+      <SkipChapterOverlay />
 
       {/* Netflix-Style Next Episode Autoplay Binge Overlay */}
       <NextEpisodeOverlay />

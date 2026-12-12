@@ -76,6 +76,7 @@ export class MpvPlayerService implements MediaPlayerService {
   private autoSelectGeneration = 0;
   private autoSelectTimers: ReturnType<typeof setTimeout>[] = [];
   private lastTimePosDispatch = 0;
+  private pendingAudioUrl: string | null = null;
 
   public async initialize(): Promise<void> {
     if (this.state.isInitialized) {
@@ -306,6 +307,13 @@ export class MpvPlayerService implements MediaPlayerService {
         this.hasFiredEofForCurrent = false;
         this.lastTimePosDispatch = 0;
         this.updateState({ status: "playing", error: null });
+        if (this.pendingAudioUrl) {
+          const audioUrl = this.pendingAudioUrl;
+          this.pendingAudioUrl = null;
+          void command("audio-add", [audioUrl, "select"]).catch((e) => {
+            console.warn("Failed to attach external audio stream:", e);
+          });
+        }
         void getProperty("duration", "double")
           .then((dur) => {
             if (typeof dur === "number" && Number.isFinite(dur) && dur >= 0) {
@@ -488,6 +496,7 @@ export class MpvPlayerService implements MediaPlayerService {
     try {
       this.hasFiredEofForCurrent = false;
       this.lastLoadedPath = filePath;
+      this.pendingAudioUrl = null;
       this.hwdecFallbackAttempted = false;
       this.autoSelectGeneration++;
       for (const timer of this.autoSelectTimers) clearTimeout(timer);
@@ -546,20 +555,28 @@ export class MpvPlayerService implements MediaPlayerService {
     }
   }
 
-  public async openStream(url: string): Promise<void> {
+  public async openStream(
+    url: string,
+    options?: { title?: string; audioUrl?: string; userAgent?: string },
+  ): Promise<void> {
     await this.ensureInitialized();
     try {
       this.hasFiredEofForCurrent = false;
       this.lastLoadedPath = url;
       this.hwdecFallbackAttempted = false;
       this.lastTimePosDispatch = 0;
+      this.pendingAudioUrl = options?.audioUrl || null;
+      const displayTitle = options?.title || url;
       this.updateState({
         status: "loading",
         error: null,
         currentTime: 0,
         duration: 0,
-        mediaMetadata: { filePath: url, duration: 0, title: url },
+        mediaMetadata: { filePath: url, duration: 0, title: displayTitle },
       });
+      if (options?.userAgent) {
+        await setProperty("user-agent", options.userAgent).catch(() => {});
+      }
       await command("loadfile", [url, "replace"]);
       await setProperty("pause", false);
       this.updateState({ status: "playing" });
@@ -609,8 +626,14 @@ export class MpvPlayerService implements MediaPlayerService {
 
   public async seek(seconds: number): Promise<void> {
     await this.ensureInitialized();
-    const clamped = Math.max(0, Math.min(seconds, this.state.duration || seconds));
-    this.hasFiredEofForCurrent = false;
+    if (this.state.status === "idle" || this.state.status === "stopped") return;
+    const dur = this.state.duration;
+    const clamped = Math.max(0, dur > 0 ? Math.min(seconds, dur) : seconds);
+    // Only re-arm EOF when seeking away from the end of the file;
+    // rapid forward skips at EOF must not trigger duplicate end-file transitions.
+    if (dur <= 0 || clamped < dur - 0.5) {
+      this.hasFiredEofForCurrent = false;
+    }
     this.lastTimePosDispatch = 0;
     await command("seek", [clamped, "absolute"]);
     this.updateState({ currentTime: clamped });
@@ -844,6 +867,40 @@ export class MpvPlayerService implements MediaPlayerService {
   public async setMpvProperty(name: string, value: string | number | boolean): Promise<void> {
     await this.ensureInitialized();
     await setProperty(name, value);
+  }
+
+  public async frameStep(): Promise<void> {
+    await this.ensureInitialized();
+    await command("frame-step", []);
+  }
+
+  public async frameBackStep(): Promise<void> {
+    await this.ensureInitialized();
+    await command("frame-back-step", []);
+  }
+
+  public async setVideoZoom(zoom: number): Promise<void> {
+    await this.ensureInitialized();
+    await setProperty("video-zoom", zoom);
+  }
+
+  public async setVideoPan(panX: number, panY: number): Promise<void> {
+    await this.ensureInitialized();
+    await setProperty("video-pan-x", panX);
+    await setProperty("video-pan-y", panY);
+  }
+
+  public async resetVideoZoomPan(): Promise<void> {
+    await this.ensureInitialized();
+    await setProperty("video-zoom", 0);
+    await setProperty("video-pan-x", 0);
+    await setProperty("video-pan-y", 0);
+  }
+
+  public async setGlslShaders(shaderPaths: string[]): Promise<void> {
+    await this.ensureInitialized();
+    const value = shaderPaths.filter(Boolean).join(";");
+    await setProperty("glsl-shaders", value);
   }
 
   public getPlayerState(): PlayerState {

@@ -18,8 +18,8 @@ export function normalizeSeriesKey(name?: string | null): string {
   if (s.startsWith("an ")) s = s.slice(3).trim();
   // eslint-disable-next-line no-useless-escape
   s = s.replace(/[\(\[]?(19\d\d|20\d\d)[\)\]]?/g, "").trim();
-  s = s.replace(/\b(season|series)\s*\d+\b/gi, "").trim();
   s = s.replace(/[._\-:,]/g, " ").replace(/\s+/g, " ").trim();
+  s = s.replace(/\b(season|series)\s*\d+\b/gi, "").replace(/\s+/g, " ").trim();
   return s || (name || "").toLowerCase().trim();
 }
 

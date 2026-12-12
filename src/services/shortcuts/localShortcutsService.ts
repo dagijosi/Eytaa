@@ -31,7 +31,11 @@ export type LocalAction =
   | "reset-audio-delay"
   | "ab-loop-a"
   | "ab-loop-b"
-  | "ab-loop-clear";
+  | "ab-loop-clear"
+  | "frame-step"
+  | "frame-back-step"
+  | "zoom-reset"
+  | "toggle-transcript";
 
 export interface LocalActionMeta {
   label: string;
@@ -47,6 +51,9 @@ export const LOCAL_ACTION_META: Record<LocalAction, LocalActionMeta> = {
   "ab-loop-a": { label: "A-B Loop: Set Point A", group: "Playback", defaultKeys: ["["] },
   "ab-loop-b": { label: "A-B Loop: Set Point B", group: "Playback", defaultKeys: ["]"] },
   "ab-loop-clear": { label: "A-B Loop: Clear Loop", group: "Playback", defaultKeys: ["\\"] },
+  "frame-step": { label: "Step Forward 1 Frame", group: "Playback", defaultKeys: ["."] },
+  "frame-back-step": { label: "Step Backward 1 Frame", group: "Playback", defaultKeys: [","] },
+  "zoom-reset": { label: "Reset Video Zoom & Pan", group: "View", defaultKeys: ["0"] },
   "seek-backward": { label: "Seek Backward (Shift = 30s)", group: "Seeking", defaultKeys: ["arrowleft"] },
   "seek-forward": { label: "Seek Forward (Shift = 30s)", group: "Seeking", defaultKeys: ["arrowright"] },
   "volume-up": { label: "Volume Up", group: "Volume", defaultKeys: ["arrowup"] },
@@ -57,6 +64,7 @@ export const LOCAL_ACTION_META: Record<LocalAction, LocalActionMeta> = {
   "toggle-playlist": { label: "Toggle Playlist (Shift+P = PiP)", group: "View", defaultKeys: ["p"] },
   "toggle-library": { label: "Toggle Media Library", group: "View", defaultKeys: ["b"] },
   "cycle-subtitle": { label: "Cycle Subtitle Track", group: "Subtitles", defaultKeys: ["v"] },
+  "toggle-transcript": { label: "Toggle Subtitle Transcript Drawer", group: "Subtitles", defaultKeys: ["t"] },
   "cycle-audio": { label: "Cycle Audio Track", group: "Audio", defaultKeys: ["a"] },
   "cycle-repeat": { label: "Cycle Repeat Mode", group: "Tools", defaultKeys: ["r"] },
   "open-file": { label: "Open File", group: "Tools", defaultKeys: ["o"] },

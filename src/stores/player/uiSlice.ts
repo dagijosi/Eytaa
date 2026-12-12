@@ -18,6 +18,7 @@ export const createUiSlice: StateCreator<
   isSettingsOpen: false,
   isLibraryOpen: false,
   isCommandPaletteOpen: false,
+  isTranscriptOpen: false,
   videoFitMode: "fit",
   settingsInitialTab: null,
 
@@ -73,6 +74,12 @@ export const createUiSlice: StateCreator<
   toggleCommandPalette: (open?: boolean) => {
     set((s) => ({
       isCommandPaletteOpen: open !== undefined ? open : !s.isCommandPaletteOpen,
+    }));
+  },
+
+  toggleTranscriptDrawer: (open?: boolean) => {
+    set((s) => ({
+      isTranscriptOpen: open !== undefined ? open : !s.isTranscriptOpen,
     }));
   },
 

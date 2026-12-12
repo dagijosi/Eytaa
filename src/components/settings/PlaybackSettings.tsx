@@ -6,6 +6,8 @@ import { playerService } from "../../services/player/mpvPlayerService";
 import { storageService } from "../../services/storage/storageService";
 import { libraryService } from "../../services/library/libraryService";
 import { metadataScraperService } from "../../services/metadata/metadataScraperService";
+import { jellyfinService, type JellyfinItem } from "../../services/integrations/jellyfinService";
+import { traktService } from "../../services/integrations/traktService";
 import { SimpleModeCallout } from "./shared";
 import type { SettingsMode } from "./types";
 import { SelectDropdown, SelectDropdownOption } from "../common/SelectDropdown";
@@ -144,6 +146,8 @@ export function PlaybackSettings({
     setEdgeHoverPlaylistTrigger,
     autoplayNextEpisodeEnabled,
     setAutoplayNextEpisodeEnabled,
+    autoSkipIntro,
+    setAutoSkipIntro,
   } = usePlayerStore();
 
   const [screenshotDir, setScreenshotDir] = useState<string>("");
@@ -314,6 +318,25 @@ export function PlaybackSettings({
           type="checkbox"
           checked={autoplayNextEpisodeEnabled}
           onChange={(e) => setAutoplayNextEpisodeEnabled(e.target.checked)}
+          style={{ accentColor }}
+          className="w-4 h-4 rounded bg-neutral-800 border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer"
+        />
+      </div>
+
+      {/* Smart Auto-Skip Intro Chapters */}
+      <div className="flex items-center justify-between p-3.5 rounded-xl bg-white/5 border border-white/5">
+        <div>
+          <span className="font-medium text-neutral-200 text-xs">
+            Auto-Skip Intro &amp; Opening Chapters
+          </span>
+          <p className="text-xs text-neutral-500">
+            Automatically jump past Intro / Opening / Recap chapters when detected (otherwise shows a 1-click Skip Intro pill)
+          </p>
+        </div>
+        <input
+          type="checkbox"
+          checked={autoSkipIntro}
+          onChange={(e) => void setAutoSkipIntro(e.target.checked)}
           style={{ accentColor }}
           className="w-4 h-4 rounded bg-neutral-800 border-white/20 focus:ring-0 focus:ring-offset-0 cursor-pointer"
         />
@@ -580,6 +603,9 @@ export function PlaybackSettings({
 
       {/* Battery, Power & System Tray Section */}
       <PowerAndBackupSection accentColor={accentColor} showOSD={showOSD} />
+
+      {/* Remote Media & Scrobbling Integrations */}
+      <IntegrationsSection accentColor={accentColor} accentText={accentText} />
     </div>
   );
 }
@@ -729,6 +755,182 @@ function PowerAndBackupSection({
             <Upload className="w-3.5 h-3.5" />
             <span>Import</span>
           </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function IntegrationsSection({
+  accentColor,
+  accentText,
+}: {
+  accentColor: string;
+  accentText: string;
+}) {
+  const [jfServerUrl, setJfServerUrl] = useState<string>("");
+  const [jfApiKey, setJfApiKey] = useState<string>("");
+  const [jfItems, setJfItems] = useState<JellyfinItem[]>([]);
+  const [jfStatus, setJfStatus] = useState<string | null>(null);
+  const [traktClientId, setTraktClientId] = useState<string>("");
+  const [traktToken, setTraktToken] = useState<string>("");
+  const [traktEnabled, setTraktEnabled] = useState<boolean>(false);
+
+  useEffect(() => {
+    jellyfinService.getConfig().then((cfg) => {
+      if (cfg) {
+        setJfServerUrl(cfg.serverUrl);
+        setJfApiKey(cfg.apiKey);
+      }
+    });
+    traktService.getConfig().then((cfg) => {
+      if (cfg) {
+        setTraktClientId(cfg.clientId);
+        setTraktToken(cfg.accessToken);
+        setTraktEnabled(cfg.enabled);
+      }
+    });
+  }, []);
+
+  return (
+    <div className="space-y-3 pt-2">
+
+      {/* Jellyfin Media Server Integration */}
+      <div className="p-3.5 rounded-xl bg-white/5 border border-white/5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <span className="font-medium text-neutral-200 text-xs">
+              Jellyfin Media Server (Direct Stream)
+            </span>
+            <p className="text-xs text-neutral-500">
+              Connect your Jellyfin server to browse and stream remote movies &amp; episodes directly
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              if (!jfServerUrl.trim() || !jfApiKey.trim()) {
+                setJfStatus("Enter Server URL and API Key");
+                return;
+              }
+              await jellyfinService.saveConfig({ serverUrl: jfServerUrl, apiKey: jfApiKey });
+              setJfStatus("Connecting...");
+              try {
+                const list = await jellyfinService.fetchLibraryItems(
+                  { serverUrl: jfServerUrl.trim(), apiKey: jfApiKey.trim() },
+                  20,
+                );
+                setJfItems(list);
+                setJfStatus(`Loaded ${list.length} item(s)`);
+              } catch (err) {
+                setJfStatus(`Failed: ${String(err)}`);
+              }
+            }}
+            style={{ backgroundColor: accentColor, color: accentText }}
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold hover:brightness-110 transition cursor-pointer shrink-0"
+          >
+            Connect &amp; Browse
+          </button>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            type="text"
+            value={jfServerUrl}
+            onChange={(e) => setJfServerUrl(e.target.value)}
+            placeholder="http://192.168.1.50:8096"
+            className="bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-neutral-500 focus:outline-none font-mono"
+          />
+          <input
+            type="password"
+            value={jfApiKey}
+            onChange={(e) => setJfApiKey(e.target.value)}
+            placeholder="Jellyfin API Key"
+            className="bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-neutral-500 focus:outline-none font-mono"
+          />
+        </div>
+        {jfStatus && <p className="text-[11px] text-neutral-400">{jfStatus}</p>}
+        {jfItems.length > 0 && (
+          <div className="max-h-36 overflow-y-auto space-y-1 pt-1">
+            {jfItems.map((item) => (
+              <button
+                key={item.Id}
+                type="button"
+                onClick={() => {
+                  const streamUrl = jellyfinService.getStreamUrl(
+                    { serverUrl: jfServerUrl.trim(), apiKey: jfApiKey.trim() },
+                    item.Id,
+                  );
+                  void usePlayerStore.getState().openUrl(streamUrl);
+                }}
+                className="w-full text-left px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-neutral-200 flex items-center justify-between gap-2 cursor-pointer"
+              >
+                <span className="truncate">
+                  {item.SeriesName ? `${item.SeriesName} • ` : ""}
+                  {item.Name}
+                </span>
+                <span className="text-[10px] text-neutral-400 shrink-0">{item.Type}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Trakt.tv Scrobbling */}
+      <div className="p-3.5 rounded-xl bg-white/5 border border-white/5 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <span className="font-medium text-neutral-200 text-xs">
+              Trakt.tv Watch Scrobbling
+            </span>
+            <p className="text-xs text-neutral-500">
+              Sync playback start/pause/completion to your Trakt.tv profile
+            </p>
+          </div>
+          <input
+            type="checkbox"
+            checked={traktEnabled}
+            onChange={(e) => {
+              const next = e.target.checked;
+              setTraktEnabled(next);
+              void traktService.saveConfig({
+                clientId: traktClientId,
+                accessToken: traktToken,
+                enabled: next,
+              });
+            }}
+            style={{ accentColor }}
+            className="w-4 h-4 rounded bg-neutral-800 border-white/20 cursor-pointer"
+          />
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <input
+            type="text"
+            value={traktClientId}
+            onChange={(e) => {
+              setTraktClientId(e.target.value);
+              void traktService.saveConfig({
+                clientId: e.target.value,
+                accessToken: traktToken,
+                enabled: traktEnabled,
+              });
+            }}
+            placeholder="Trakt Client ID"
+            className="bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-neutral-500 focus:outline-none font-mono"
+          />
+          <input
+            type="password"
+            value={traktToken}
+            onChange={(e) => {
+              setTraktToken(e.target.value);
+              void traktService.saveConfig({
+                clientId: traktClientId,
+                accessToken: e.target.value,
+                enabled: traktEnabled,
+              });
+            }}
+            placeholder="Trakt OAuth Access Token"
+            className="bg-black/40 border border-white/10 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-neutral-500 focus:outline-none font-mono"
+          />
         </div>
       </div>
     </div>

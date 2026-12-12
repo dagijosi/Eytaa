@@ -11,6 +11,7 @@ import {
   RotateCcw,
   FolderHeart,
   ChevronRight,
+  Film,
 } from "lucide-react";
 import { LibraryItem } from "../../services/library/libraryService";
 
@@ -35,6 +36,7 @@ interface LibraryCardContextMenuProps {
   onEdit: (item: LibraryItem) => void;
   onRevealInFolder: (filePath: string) => void;
   onDelete?: (item: LibraryItem) => void;
+  onWatchTrailer?: (item: LibraryItem) => void;
 }
 
 export function LibraryCardContextMenu({
@@ -51,6 +53,7 @@ export function LibraryCardContextMenu({
   onEdit,
   onRevealInFolder,
   onDelete,
+  onWatchTrailer,
 }: LibraryCardContextMenuProps) {
   const menuRef = useRef<HTMLDivElement>(null);
   const [measuredRect, setMeasuredRect] = useState<{ width: number; height: number } | null>(null);
@@ -267,6 +270,21 @@ export function LibraryCardContextMenu({
       </button>
 
       <div className="my-1 border-t border-white/10" />
+
+      {onWatchTrailer && item.media_type === "video" && (
+        <button
+          type="button"
+          role="menuitem"
+          onClick={() => {
+            onWatchTrailer(item);
+            onClose();
+          }}
+          className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg hover:bg-white/10 text-left cursor-pointer transition-colors"
+        >
+          <Film className="w-3.5 h-3.5 text-sky-400" />
+          <span>Watch Trailer (yt-dlp)</span>
+        </button>
+      )}
 
       <button
         type="button"

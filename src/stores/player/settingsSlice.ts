@@ -32,6 +32,13 @@ export const createSettingsSlice: StateCreator<
   queueOnPlayMode: "replace",
   edgeHoverPlaylistEnabled: true,
   edgeHoverPlaylistTrigger: "fullscreen",
+  autoSkipIntro: false,
+
+  setAutoSkipIntro: async (enabled: boolean) => {
+    set({ autoSkipIntro: enabled });
+    await storageService.setPreference("autoSkipIntro", enabled);
+    get().showOSD(`Auto-Skip Intro: ${enabled ? "On" : "Off"}`);
+  },
 
   setQueueOnPlayMode: async (mode: "replace" | "append" | "ask") => {
     set({ queueOnPlayMode: mode });

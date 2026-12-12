@@ -1,13 +1,14 @@
 {
   "name": "eytaa",
   "private": true,
-  "version": "0.3.3",
+  "version": "0.3.4",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
+    "test": "node --experimental-strip-types --test src/services/player/audioFilter.test.ts src/utils/mediaTitle.test.ts src/utils/chapterSkip.test.ts src/utils/subtitleParser.test.ts src/utils/musicGrouping.test.ts",
     "preview": "vite preview",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
