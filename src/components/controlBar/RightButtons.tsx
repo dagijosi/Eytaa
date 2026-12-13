@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Scaling,
   ListEnd,
@@ -8,37 +8,149 @@ import {
   Sliders,
   Maximize,
   Minimize,
+  Check,
 } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { useThemeStore } from "../../stores/themeStore";
 import type { SleepTimerState } from "../../stores/playerStore";
+import type { VideoFitMode, VideoAspectOverride } from "../../services/player/types";
 import { toggleWindowFullscreen } from "../../utils/windowControls";
 import { activeBtnStyle } from "./shared";
 
+const FIT_MODES: Array<{ value: VideoFitMode; label: string; desc: string }> = [
+  { value: "fit", label: "Fit (Default)", desc: "Preserve original frame" },
+  { value: "fill", label: "Fill (Crop Edges)", desc: "Scale to fill window" },
+  { value: "stretch", label: "Stretch", desc: "Stretch to window edges" },
+  { value: "cinema", label: "Cinema Zoom", desc: "Crop baked-in letterbox bars" },
+];
+
+const ASPECT_RATIOS: Array<{ value: VideoAspectOverride; label: string }> = [
+  { value: "auto", label: "Auto" },
+  { value: "16:9", label: "16:9" },
+  { value: "21:9", label: "21:9" },
+  { value: "16:10", label: "16:10" },
+  { value: "4:3", label: "4:3" },
+];
+
 interface VideoFitButtonProps {
-  videoFitMode: "fit" | "fill" | "stretch";
-  onCycleVideoFitMode: () => void;
+  videoFitMode: VideoFitMode;
+  onSetVideoFitMode: (mode: VideoFitMode) => void;
+  videoAspectOverride: VideoAspectOverride;
+  onSetVideoAspectOverride: (aspect: VideoAspectOverride) => void;
 }
 
-export function VideoFitButton({ videoFitMode, onCycleVideoFitMode }: VideoFitButtonProps) {
-  const { accentColor, accentGlow } = useThemeStore();
+export function VideoFitButton({
+  videoFitMode,
+  onSetVideoFitMode,
+  videoAspectOverride,
+  onSetVideoAspectOverride,
+}: VideoFitButtonProps) {
+  const { accentColor, accentGlow, accentText } = useThemeStore();
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const isCustom = videoFitMode !== "fit" || videoAspectOverride !== "auto";
+
+  useEffect(() => {
+    if (!open) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    window.addEventListener("mousedown", handleOutside);
+    return () => window.removeEventListener("mousedown", handleOutside);
+  }, [open]);
 
   return (
-    <>
-      {/* Video Aspect / Scaling (Visible on xl+ screens) */}
+    <div className="relative hidden lg:block" ref={menuRef}>
       <button
-        onClick={onCycleVideoFitMode}
-        style={activeBtnStyle(videoFitMode !== "fit", accentColor, accentGlow)}
-        className={`hidden xl:flex p-2 rounded-lg border transition ${
-          videoFitMode === "fit"
+        onClick={() => setOpen((prev) => !prev)}
+        style={activeBtnStyle(isCustom, accentColor, accentGlow)}
+        className={`flex p-2 rounded-lg border transition ${
+          !isCustom
             ? "bg-white/5 text-neutral-300 border-white/10 hover:bg-white/10"
             : ""
         }`}
-        title={`Video Aspect: ${videoFitMode.toUpperCase()} (Click to toggle Fit / Fill / Stretch)`}
+        title={`Video Scaling: ${videoFitMode.toUpperCase()} | Aspect: ${videoAspectOverride.toUpperCase()}`}
       >
         <Scaling className="w-4 h-4" />
       </button>
-    </>
+
+      {open && (
+        <div className="absolute bottom-full mb-2 right-0 origin-bottom-right ui-popover p-2 flex flex-col gap-2 w-60 z-50 text-xs animate-in fade-in zoom-in-95">
+          <div>
+            <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+              Video Scaling
+            </div>
+            <div className="flex flex-col gap-0.5 mt-0.5">
+              {FIT_MODES.map((m) => {
+                const active = videoFitMode === m.value;
+                return (
+                  <button
+                    key={m.value}
+                    onClick={() => {
+                      onSetVideoFitMode(m.value);
+                      setOpen(false);
+                    }}
+                    style={
+                      active
+                        ? { backgroundColor: accentColor, color: accentText }
+                        : undefined
+                    }
+                    className={`flex items-center justify-between px-2.5 py-1.5 rounded-lg text-left transition ${
+                      active
+                        ? "font-semibold shadow"
+                        : "text-neutral-200 hover:bg-white/10"
+                    }`}
+                  >
+                    <div className="flex flex-col">
+                      <span>{m.label}</span>
+                      <span
+                        className={`text-[10px] ${
+                          active ? "opacity-80" : "text-neutral-400"
+                        }`}
+                      >
+                        {m.desc}
+                      </span>
+                    </div>
+                    {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="border-t border-white/10 pt-2">
+            <div className="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+              Aspect Ratio
+            </div>
+            <div className="grid grid-cols-5 gap-1 px-1">
+              {ASPECT_RATIOS.map((r) => {
+                const active = videoAspectOverride === r.value;
+                return (
+                  <button
+                    key={r.value}
+                    onClick={() => onSetVideoAspectOverride(r.value)}
+                    style={
+                      active
+                        ? { backgroundColor: accentColor, color: accentText }
+                        : undefined
+                    }
+                    className={`py-1 rounded-md text-[10px] font-mono transition ${
+                      active
+                        ? "font-bold shadow"
+                        : "bg-white/5 text-neutral-300 hover:bg-white/15"
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

@@ -17,6 +17,8 @@ import {
   TrackInfo,
   MediaMetadata,
   ChapterInfo,
+  VideoFitMode,
+  VideoAspectOverride,
 } from "./types";
 import { formatMediaTitle } from "../../utils/mediaTitle";
 
@@ -77,6 +79,8 @@ export class MpvPlayerService implements MediaPlayerService {
   private autoSelectTimers: ReturnType<typeof setTimeout>[] = [];
   private lastTimePosDispatch = 0;
   private pendingAudioUrl: string | null = null;
+  private currentVideoFit: VideoFitMode = "fit";
+  private currentAspectOverride: VideoAspectOverride = "auto";
 
   public async initialize(): Promise<void> {
     if (this.state.isInitialized) {
@@ -520,9 +524,7 @@ export class MpvPlayerService implements MediaPlayerService {
         },
       });
       await command("loadfile", [filePath, "replace"]);
-      await setProperty("keepaspect", true);
-      await setProperty("panscan", 0.0);
-      await setProperty("video-zoom", 0);
+      await this.applyVideoGeometry();
       await setProperty("pause", false);
       this.updateState({ status: "playing" });
     } catch (err) {
@@ -536,23 +538,45 @@ export class MpvPlayerService implements MediaPlayerService {
     }
   }
 
-  public async setVideoFit(mode: "fit" | "fill" | "stretch"): Promise<void> {
-    await this.ensureInitialized();
+  private async applyVideoGeometry(): Promise<void> {
     try {
-      if (mode === "fit") {
+      await setProperty(
+        "video-aspect-override",
+        this.currentAspectOverride === "auto" ? "-1" : this.currentAspectOverride,
+      );
+
+      if (this.currentVideoFit === "fit") {
         await setProperty("keepaspect", true);
         await setProperty("panscan", 0.0);
         await setProperty("video-zoom", 0);
-      } else if (mode === "fill") {
+      } else if (this.currentVideoFit === "fill") {
         await setProperty("keepaspect", true);
         await setProperty("panscan", 1.0);
-      } else if (mode === "stretch") {
+        await setProperty("video-zoom", 0);
+      } else if (this.currentVideoFit === "stretch") {
         await setProperty("keepaspect", false);
         await setProperty("panscan", 0.0);
+        await setProperty("video-zoom", 0);
+      } else if (this.currentVideoFit === "cinema") {
+        await setProperty("keepaspect", true);
+        await setProperty("panscan", 1.0);
+        await setProperty("video-zoom", 0.4);
       }
     } catch (e) {
-      console.warn("Set video fit error:", e);
+      console.warn("Apply video geometry error:", e);
     }
+  }
+
+  public async setVideoFit(mode: VideoFitMode): Promise<void> {
+    await this.ensureInitialized();
+    this.currentVideoFit = mode;
+    await this.applyVideoGeometry();
+  }
+
+  public async setVideoAspectOverride(aspect: VideoAspectOverride): Promise<void> {
+    await this.ensureInitialized();
+    this.currentAspectOverride = aspect;
+    await this.applyVideoGeometry();
   }
 
   public async openStream(
@@ -578,6 +602,7 @@ export class MpvPlayerService implements MediaPlayerService {
         await setProperty("user-agent", options.userAgent).catch(() => {});
       }
       await command("loadfile", [url, "replace"]);
+      await this.applyVideoGeometry();
       await setProperty("pause", false);
       this.updateState({ status: "playing" });
     } catch (err) {

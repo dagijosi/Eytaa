@@ -1,4 +1,4 @@
-import type { PlayerState, ChapterInfo } from "../../services/player/types";
+import type { PlayerState, ChapterInfo, VideoFitMode, VideoAspectOverride } from "../../services/player/types";
 import type { PlaybackProfile } from "../../services/player/profileTypes";
 import type { HistoryEntry } from "../../services/storage/storageService";
 import type { BookmarkItem } from "../../services/library/libraryService";
@@ -260,9 +260,12 @@ export interface UiSlice {
   toggleCommandPalette: (open?: boolean) => void;
   isTranscriptOpen: boolean;
   toggleTranscriptDrawer: (open?: boolean) => void;
-  videoFitMode: "fit" | "fill" | "stretch";
-  setVideoFitMode: (mode: "fit" | "fill" | "stretch") => Promise<void>;
+  videoFitMode: VideoFitMode;
+  setVideoFitMode: (mode: VideoFitMode) => Promise<void>;
   cycleVideoFitMode: () => Promise<void>;
+  videoAspectOverride: VideoAspectOverride;
+  setVideoAspectOverride: (aspect: VideoAspectOverride) => Promise<void>;
+  cycleVideoAspectOverride: () => Promise<void>;
   isAlwaysOnTop: boolean;
   toggleAlwaysOnTop: () => Promise<void>;
   isPiP: boolean;

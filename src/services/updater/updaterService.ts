@@ -1,6 +1,30 @@
 import { check, Update } from "@tauri-apps/plugin-updater";
-import { relaunch } from "@tauri-apps/plugin-process";
 import { getVersion } from "@tauri-apps/api/app";
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+
+export interface UpdateDownloadProgress {
+  phase:
+    | "fetching_manifest"
+    | "downloading"
+    | "retrying"
+    | "verifying"
+    | "installing"
+    | "cancelled"
+    | "error";
+  downloaded: number;
+  total: number | null;
+  speedBps: number;
+  attempt: number;
+  maxAttempts: number;
+  message?: string;
+}
+
+export interface UpdateDownloadInfo {
+  version: string;
+  url: string;
+  notes?: string;
+}
 
 export interface UpdateStatus {
   state: "idle" | "checking" | "available" | "downloading" | "up-to-date" | "error";
@@ -107,39 +131,28 @@ class UpdaterService {
   }
 
   async installUpdate(
-    onProgress?: (downloaded: number, total: number | null) => void
+    onProgress?: (progress: UpdateDownloadProgress) => void
   ): Promise<void> {
-    if (!this.activeUpdate) {
-      // If activeUpdate was lost across component mounts, check again to acquire the handle
-      const fresh = await check();
-      if (fresh?.available) {
-        this.activeUpdate = fresh;
-      } else {
-        throw new Error("No update pending to install.");
+    const unlisten = await listen<UpdateDownloadProgress>(
+      "eytaa://update-download-progress",
+      (event) => {
+        onProgress?.(event.payload);
       }
+    );
+
+    try {
+      await invoke("download_and_install_resumable");
+    } finally {
+      unlisten();
     }
+  }
 
-    let downloadedBytes = 0;
-    let totalBytes: number | null = null;
+  async cancelDownload(): Promise<void> {
+    await invoke("cancel_resumable_update");
+  }
 
-    await this.activeUpdate.downloadAndInstall((event) => {
-      switch (event.event) {
-        case "Started":
-          totalBytes = event.data.contentLength ?? null;
-          onProgress?.(0, totalBytes);
-          break;
-        case "Progress":
-          downloadedBytes += event.data.chunkLength;
-          onProgress?.(downloadedBytes, totalBytes);
-          break;
-        case "Finished":
-          onProgress?.(totalBytes || downloadedBytes, totalBytes);
-          break;
-      }
-    });
-
-    // Automatically relaunch application to apply update
-    await relaunch();
+  async getDownloadInfo(): Promise<UpdateDownloadInfo> {
+    return invoke<UpdateDownloadInfo>("get_update_download_info");
   }
 }
 

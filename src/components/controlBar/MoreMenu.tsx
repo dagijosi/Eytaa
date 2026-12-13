@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useThemeStore } from "../../stores/themeStore";
 import type { RepeatMode } from "../../stores/playerStore";
-import type { TrackInfo } from "../../services/player/types";
+import type { TrackInfo, VideoFitMode, VideoAspectOverride } from "../../services/player/types";
 import type { PlaybackProfile } from "../../services/player/profileTypes";
 import { activeBtnStyle, getProfileIcon } from "./shared";
 
@@ -33,8 +33,10 @@ interface MoreMenuProps {
   onToggleAutoPlayNext: () => void;
   repeatMode: RepeatMode;
   onSetRepeatMode: (mode: RepeatMode) => void;
-  videoFitMode: "fit" | "fill" | "stretch";
+  videoFitMode: VideoFitMode;
   onCycleVideoFitMode: () => void;
+  videoAspectOverride: VideoAspectOverride;
+  onCycleVideoAspectOverride: () => void;
   profiles: PlaybackProfile[];
   activeProfileId: string;
   onApplyProfile: (profileId: string) => void;
@@ -62,6 +64,8 @@ export function MoreMenu({
   onSetRepeatMode,
   videoFitMode,
   onCycleVideoFitMode,
+  videoAspectOverride,
+  onCycleVideoAspectOverride,
   profiles,
   activeProfileId,
   onApplyProfile,
@@ -203,6 +207,20 @@ export function MoreMenu({
               </div>
               <span className="text-[11px] font-mono uppercase text-neutral-400">
                 {videoFitMode}
+              </span>
+            </button>
+
+            {/* Aspect Ratio Override */}
+            <button
+              onClick={onCycleVideoAspectOverride}
+              className="flex items-center justify-between px-2.5 py-2 rounded-xl text-neutral-200 hover:bg-white/10 text-left transition"
+            >
+              <div className="flex items-center gap-2">
+                <Scaling style={{ color: accentColor }} className="w-3.5 h-3.5 opacity-75" />
+                <span>Aspect Ratio</span>
+              </div>
+              <span className="text-[11px] font-mono uppercase text-neutral-400">
+                {videoAspectOverride}
               </span>
             </button>
 

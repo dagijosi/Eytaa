@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { StateCreator } from "zustand";
 import { playerService } from "../../services/player/mpvPlayerService";
+import type { VideoFitMode, VideoAspectOverride } from "../../services/player/types";
 import { storageService } from "../../services/storage/storageService";
 import type { PlayerStore, UiSlice, WindowGeometry } from "./types";
 
@@ -20,6 +21,7 @@ export const createUiSlice: StateCreator<
   isCommandPaletteOpen: false,
   isTranscriptOpen: false,
   videoFitMode: "fit",
+  videoAspectOverride: "auto",
   settingsInitialTab: null,
 
   // Window & TopNav Quick Controls
@@ -125,21 +127,35 @@ export const createUiSlice: StateCreator<
     }
   },
 
-  setVideoFitMode: async (mode: "fit" | "fill" | "stretch") => {
+  setVideoFitMode: async (mode: VideoFitMode) => {
     set({ videoFitMode: mode });
     await playerService.setVideoFit(mode);
-    const labels: Record<string, string> = {
-      fit: "Full Video (Fit)",
-      fill: "Crop (Fill Screen)",
-      stretch: "Stretch (Window)",
+    const labels: Record<VideoFitMode, string> = {
+      fit: "Fit (Default)",
+      fill: "Fill (Crop Edges)",
+      stretch: "Stretch (Full Window)",
+      cinema: "Cinema Zoom (Crop Bars)",
     };
-    get().showOSD(`Aspect: ${labels[mode] || mode}`);
+    get().showOSD(`Scaling: ${labels[mode] || mode}`);
   },
 
   cycleVideoFitMode: async () => {
     const current = get().videoFitMode;
-    const modes: Array<"fit" | "fill" | "stretch"> = ["fit", "fill", "stretch"];
+    const modes: VideoFitMode[] = ["fit", "fill", "stretch", "cinema"];
     const next = modes[(modes.indexOf(current) + 1) % modes.length];
     await get().setVideoFitMode(next);
+  },
+
+  setVideoAspectOverride: async (aspect: VideoAspectOverride) => {
+    set({ videoAspectOverride: aspect });
+    await playerService.setVideoAspectOverride(aspect);
+    get().showOSD(`Aspect Ratio: ${aspect === "auto" ? "Auto" : aspect}`);
+  },
+
+  cycleVideoAspectOverride: async () => {
+    const current = get().videoAspectOverride;
+    const ratios: VideoAspectOverride[] = ["auto", "16:9", "21:9", "16:10", "4:3"];
+    const next = ratios[(ratios.indexOf(current) + 1) % ratios.length];
+    await get().setVideoAspectOverride(next);
   },
 });

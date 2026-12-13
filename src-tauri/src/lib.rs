@@ -7,6 +7,7 @@ mod power;
 mod taskbar;
 mod thumbnailer;
 mod tray;
+mod updater;
 mod watcher;
 
 #[cfg(windows)]
@@ -252,6 +253,7 @@ pub fn run() {
             // Start the live folder watcher so newly added files appear without a rescan.
             let watcher = watcher::LibraryWatcher::start(app.handle().clone(), library_roots);
             app.manage(watcher);
+            app.manage(updater::UpdaterDownloadState::default());
 
             Ok(())
         })
@@ -329,6 +331,9 @@ pub fn run() {
             tray::set_tray_enabled,
             pip::enter_pip,
             pip::exit_pip,
+            updater::get_update_download_info,
+            updater::download_and_install_resumable,
+            updater::cancel_resumable_update,
         ])
         .run(tauri::generate_context!())
         .expect("error while running EYTAA application");

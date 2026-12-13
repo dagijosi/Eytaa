@@ -1,3 +1,7 @@
+export type VideoFitMode = "fit" | "fill" | "stretch" | "cinema";
+
+export type VideoAspectOverride = "auto" | "16:9" | "21:9" | "16:10" | "4:3";
+
 export type PlaybackStatus =
   | "idle"
   | "loading"

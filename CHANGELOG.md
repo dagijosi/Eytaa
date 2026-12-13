@@ -4,6 +4,17 @@ All notable changes to **EYTAA** will be documented in this file.
 
 ---
 
+## [0.3.7] - 2026-12-13
+
+### 🎬 Video Scaling & Aspect Ratio Controls
+- **Cinema Zoom & Scaling Popover (`mpvPlayerService.ts`, `uiSlice.ts`, `RightButtons.tsx`, `MoreMenu.tsx`, `ControlBar.tsx`)**: Upgraded the Video Scaling control into a popover menu with **Fit (Default)**, **Fill (Crop Edges)**, **Stretch**, and **Cinema Zoom** (crops baked-in letterbox bars), plus **Aspect Ratio** overrides (`Auto`, `16:9`, `21:9`, `16:10`, `4:3`).
+- **Session Geometry Persistence (`mpvPlayerService.ts`)**: Fixed `openFile` and `openStream` overwriting the active scaling/aspect mode on new file loads while keeping `Fit` + `Auto` as startup defaults.
+
+### 🔄 Resilient Native Updater
+- **Resumable Update Downloader (`updater.rs`, `updaterService.ts`, `UpdateSettings.tsx`)**: Added a Rust-backed chunked downloader with HTTP Range resume, stall timeouts, minisign signature verification, cancellation, and live progress reporting.
+
+---
+
 ## [0.3.6] - 2026-12-12
 
 ### ✨ Motion Craft, Themes & Shareable Profiles

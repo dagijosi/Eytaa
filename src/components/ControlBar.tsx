@@ -48,7 +48,11 @@ export function ControlBar() {
     togglePlaylistDrawer,
     toggleSettingsModal,
     videoFitMode,
+    setVideoFitMode,
     cycleVideoFitMode,
+    videoAspectOverride,
+    setVideoAspectOverride,
+    cycleVideoAspectOverride,
     isPiP,
     togglePiP,
     sleepTimer,
@@ -100,7 +104,11 @@ export function ControlBar() {
       togglePlaylistDrawer: s.togglePlaylistDrawer,
       toggleSettingsModal: s.toggleSettingsModal,
       videoFitMode: s.videoFitMode,
+      setVideoFitMode: s.setVideoFitMode,
       cycleVideoFitMode: s.cycleVideoFitMode,
+      videoAspectOverride: s.videoAspectOverride,
+      setVideoAspectOverride: s.setVideoAspectOverride,
+      cycleVideoAspectOverride: s.cycleVideoAspectOverride,
       isPiP: s.isPiP,
       togglePiP: s.togglePiP,
       sleepTimer: s.sleepTimer,
@@ -200,7 +208,12 @@ export function ControlBar() {
             {!isHidden("chapters") && <ChapterBookmarkMenu />}
 
             {!isHidden("fit") && (
-              <VideoFitButton videoFitMode={videoFitMode} onCycleVideoFitMode={cycleVideoFitMode} />
+              <VideoFitButton
+                videoFitMode={videoFitMode}
+                onSetVideoFitMode={setVideoFitMode}
+                videoAspectOverride={videoAspectOverride}
+                onSetVideoAspectOverride={setVideoAspectOverride}
+              />
             )}
 
             {!isHidden("autoplay") && (
@@ -255,6 +268,8 @@ export function ControlBar() {
               onSetRepeatMode={setRepeatMode}
               videoFitMode={videoFitMode}
               onCycleVideoFitMode={cycleVideoFitMode}
+              videoAspectOverride={videoAspectOverride}
+              onCycleVideoAspectOverride={cycleVideoAspectOverride}
               profiles={profiles}
               activeProfileId={activeProfileId}
               onApplyProfile={applyProfile}

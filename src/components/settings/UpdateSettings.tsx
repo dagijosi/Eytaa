@@ -4,10 +4,28 @@ import {
   CheckCircle2,
   Download,
   ExternalLink,
+  Pause,
   RefreshCw,
 } from "lucide-react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { updaterService, UpdateStatus, isNewerVersion } from "../../services/updater/updaterService";
+import {
+  updaterService,
+  UpdateDownloadProgress,
+  UpdateStatus,
+  isNewerVersion,
+} from "../../services/updater/updaterService";
+
+function formatBytesMB(bytes: number): string {
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function formatSpeed(bps: number): string {
+  if (bps <= 0) return "";
+  if (bps >= 1024 * 1024) {
+    return `${(bps / (1024 * 1024)).toFixed(1)} MB/s`;
+  }
+  return `${Math.round(bps / 1024)} KB/s`;
+}
 import { usePlayerStore } from "../../stores/playerStore";
 import { EytaaLogo } from "../EytaaLogo";
 
@@ -59,12 +77,20 @@ export function UpdateSettings({
   });
 
   const [isInstallingUpdate, setIsInstallingUpdate] = useState(false);
-  const [installProgress, setInstallProgress] = useState<{ downloaded: number; total: number | null }>({
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+  const [downloadPaused, setDownloadPaused] = useState(false);
+  const [installProgress, setInstallProgress] = useState<UpdateDownloadProgress>({
+    phase: "fetching_manifest",
     downloaded: 0,
     total: null,
+    speedBps: 0,
+    attempt: 1,
+    maxAttempts: 15,
   });
 
   const handleCheckUpdate = async () => {
+    setDownloadError(null);
+    setDownloadPaused(false);
     await updaterService.checkForUpdates((status) => {
       setUpdateStatus(status);
       if (status.state === "available" && status.latestVersion) {
@@ -82,17 +108,51 @@ export function UpdateSettings({
 
   const handleInstallUpdate = async () => {
     setIsInstallingUpdate(true);
+    setDownloadError(null);
+    setDownloadPaused(false);
+    setInstallProgress({
+      phase: "fetching_manifest",
+      downloaded: 0,
+      total: null,
+      speedBps: 0,
+      attempt: 1,
+      maxAttempts: 15,
+      message: "Connecting to release server...",
+    });
     try {
-      await updaterService.installUpdate((downloaded, total) => {
-        setInstallProgress({ downloaded, total });
+      await updaterService.installUpdate((progress) => {
+        setInstallProgress(progress);
       });
     } catch (err: any) {
+      const msg = err?.message || String(err);
       setIsInstallingUpdate(false);
-      setUpdateStatus((prev) => ({
-        ...prev,
-        state: "error",
-        errorMessage: err?.message || String(err),
-      }));
+      if (msg.toLowerCase().includes("cancelled")) {
+        setDownloadPaused(true);
+      } else {
+        setDownloadError(msg);
+      }
+    }
+  };
+
+  const handlePauseDownload = async () => {
+    try {
+      await updaterService.cancelDownload();
+    } catch {
+      // Ignore if already stopped
+    }
+  };
+
+  const handleDownloadInBrowser = async () => {
+    try {
+      const info = await updaterService.getDownloadInfo();
+      await openUrl(info.url);
+    } catch {
+      const fallback = "https://github.com/dagijosi/Eytaa/releases/latest";
+      try {
+        await openUrl(fallback);
+      } catch {
+        window.open(fallback, "_blank");
+      }
     }
   };
 
@@ -234,21 +294,44 @@ export function UpdateSettings({
             </p>
           </div>
 
-          <div className="shrink-0">
+          <div className="shrink-0 flex items-center gap-2">
             {updateStatus.state === "available" ? (
-              <button
-                onClick={handleInstallUpdate}
-                disabled={isInstallingUpdate}
-                style={{
-                  backgroundColor: accentColor,
-                  color: accentText,
-                  boxShadow: `0 4px 16px ${accentGlow}`,
-                }}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition hover:brightness-110 active:scale-95 disabled:opacity-50"
-              >
-                <Download className="w-4 h-4" />
-                <span>{isInstallingUpdate ? "Installing..." : "Install & Relaunch"}</span>
-              </button>
+              isInstallingUpdate ? (
+                <button
+                  onClick={handlePauseDownload}
+                  className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/15 text-neutral-200 border border-white/10 transition active:scale-95"
+                >
+                  <Pause className="w-3.5 h-3.5" />
+                  <span>Pause</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    onClick={handleDownloadInBrowser}
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white border border-white/10 transition active:scale-95"
+                    title="Open direct installer link in your web browser"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    <span>Browser</span>
+                  </button>
+                  <button
+                    onClick={handleInstallUpdate}
+                    style={{
+                      backgroundColor: accentColor,
+                      color: accentText,
+                      boxShadow: `0 4px 16px ${accentGlow}`,
+                    }}
+                    className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition hover:brightness-110 active:scale-95"
+                  >
+                    <Download className="w-4 h-4" />
+                    <span>
+                      {downloadPaused || downloadError
+                        ? "Resume & Install"
+                        : "Install & Relaunch"}
+                    </span>
+                  </button>
+                </>
+              )
             ) : (
               <button
                 onClick={handleCheckUpdate}
@@ -278,26 +361,70 @@ export function UpdateSettings({
         {/* Live Download Progress bar if installing */}
         {isInstallingUpdate && (
           <div className="space-y-1.5 pt-2 border-t border-white/5">
-            <div className="flex justify-between text-xs font-mono text-neutral-400">
-              <span>Downloading update package...</span>
-              <span>
-                {installProgress.total
-                  ? `${Math.round(
-                      (installProgress.downloaded / installProgress.total) * 100
-                    )}%`
-                  : "Preparing..."}
+            <div className="flex justify-between items-center gap-2 text-xs font-mono text-neutral-300">
+              <span className="truncate">
+                {installProgress.phase === "fetching_manifest" &&
+                  (installProgress.message || "Connecting to release server...")}
+                {installProgress.phase === "downloading" &&
+                  (installProgress.total
+                    ? `Downloading ${formatBytesMB(installProgress.downloaded)} / ${formatBytesMB(installProgress.total)}`
+                    : `Downloading ${formatBytesMB(installProgress.downloaded)}...`)}
+                {installProgress.phase === "retrying" && (
+                  <span className="text-amber-300">
+                    {installProgress.message || "Connection interrupted — resuming..."}
+                  </span>
+                )}
+                {installProgress.phase === "verifying" &&
+                  "Verifying release signature..."}
+                {installProgress.phase === "installing" &&
+                  "Launching installer..."}
+              </span>
+              <span className="shrink-0 text-neutral-400">
+                {installProgress.phase === "downloading" && installProgress.speedBps > 0
+                  ? `${formatSpeed(installProgress.speedBps)} • `
+                  : ""}
+                {installProgress.total && installProgress.phase !== "fetching_manifest"
+                  ? `${Math.min(100, Math.round((installProgress.downloaded / installProgress.total) * 100))}%`
+                  : "..."}
               </span>
             </div>
             <div className="w-full h-1.5 rounded-full bg-white/10 overflow-hidden">
               <div
                 style={{
-                  width: installProgress.total
-                    ? `${(installProgress.downloaded / installProgress.total) * 100}%`
-                    : "50%",
-                  backgroundColor: accentColor,
+                  width:
+                    installProgress.phase === "verifying" || installProgress.phase === "installing"
+                      ? "100%"
+                      : installProgress.total
+                        ? `${Math.min(100, (installProgress.downloaded / installProgress.total) * 100)}%`
+                        : "35%",
+                  backgroundColor:
+                    installProgress.phase === "retrying" ? "#f59e0b" : accentColor,
                 }}
                 className="h-full rounded-full transition-all duration-150"
               />
+            </div>
+          </div>
+        )}
+
+        {/* Paused or Download Error Banner (preserves resume state) */}
+        {!isInstallingUpdate && (downloadPaused || downloadError) && (
+          <div className="p-3 rounded-xl bg-black/40 border border-white/10 flex items-start gap-2.5 text-xs">
+            <AlertCircle
+              className={`w-4 h-4 shrink-0 mt-0.5 ${
+                downloadPaused ? "text-amber-400" : "text-rose-400"
+              }`}
+            />
+            <div className="space-y-1 text-neutral-300">
+              <div className="font-semibold text-white">
+                {downloadPaused
+                  ? "Download paused"
+                  : "Download interrupted"}
+              </div>
+              <p className="text-neutral-400 leading-relaxed">
+                {downloadPaused
+                  ? "Your downloaded progress is saved. Click Resume & Install whenever you're ready, or use Browser to download via your web browser."
+                  : downloadError}
+              </p>
             </div>
           </div>
         )}

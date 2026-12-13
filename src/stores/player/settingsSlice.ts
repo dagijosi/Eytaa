@@ -370,6 +370,7 @@ export const createSettingsSlice: StateCreator<
       showSkipIndicators: true,
       scrollVolumeEnabled: true,
       videoFitMode: "fit",
+      videoAspectOverride: "auto",
       playbackRate: 1.0,
       isGlobalShortcutsEnabled: true,
       pauseOnSystemSleep: true,
