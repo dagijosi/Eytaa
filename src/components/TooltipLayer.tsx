@@ -1,18 +1,22 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 
-type Placement = "top" | "bottom";
+interface AnchorRect {
+  top: number;
+  bottom: number;
+  left: number;
+  width: number;
+}
 
 interface TipState {
   text: string;
-  x: number;
-  y: number;
-  placement: Placement;
+  rect: AnchorRect;
 }
 
 // Consistent, snappy delay — the native `title` tooltip is controlled by the
 // browser/webview and fires at unpredictable and often slow intervals.
 const SHOW_DELAY = 160;
 const EDGE_MARGIN = 8;
+const GAP = 8;
 
 /**
  * Global tooltip layer.
@@ -30,14 +34,46 @@ export function TooltipLayer() {
   const activeRef = useRef<HTMLElement | null>(null);
   const timerRef = useRef<number | null>(null);
 
-  // Keep the tooltip inside the viewport horizontally once its size is known.
+  // Position the tooltip in exact viewport coordinates once its size is known,
+  // choosing top or bottom based on actual available space so it never covers the trigger.
   useLayoutEffect(() => {
     const node = nodeRef.current;
     if (!node || !tip) return;
-    const width = node.offsetWidth;
-    let left = tip.x - width / 2;
-    left = Math.max(EDGE_MARGIN, Math.min(left, window.innerWidth - width - EDGE_MARGIN));
+
+    const tipWidth = node.offsetWidth;
+    const tipHeight = node.offsetHeight;
+    const { rect } = tip;
+
+    const anchorCenterX = rect.left + rect.width / 2;
+    let left = Math.round(anchorCenterX - tipWidth / 2);
+    left = Math.max(EDGE_MARGIN, Math.min(left, window.innerWidth - tipWidth - EDGE_MARGIN));
+
+    const spaceAbove = rect.top - EDGE_MARGIN;
+    const spaceBelow = window.innerHeight - rect.bottom - EDGE_MARGIN;
+    const fitsAbove = spaceAbove >= tipHeight + GAP;
+    const fitsBelow = spaceBelow >= tipHeight + GAP;
+
+    const placement = fitsAbove
+      ? "top"
+      : fitsBelow
+        ? "bottom"
+        : spaceBelow > spaceAbove
+          ? "bottom"
+          : "top";
+
+    let top =
+      placement === "top"
+        ? Math.round(rect.top - GAP - tipHeight)
+        : Math.round(rect.bottom + GAP);
+
+    top = Math.max(
+      EDGE_MARGIN,
+      Math.min(top, Math.max(EDGE_MARGIN, window.innerHeight - tipHeight - EDGE_MARGIN)),
+    );
+
     node.style.left = `${left}px`;
+    node.style.top = `${top}px`;
+    node.style.transformOrigin = placement === "top" ? "bottom center" : "top center";
   }, [tip]);
 
   useEffect(() => {
@@ -66,20 +102,23 @@ export function TooltipLayer() {
     };
 
     const show = (el: HTMLElement, text: string) => {
+      if (!el.isConnected) return;
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 && rect.height === 0) return;
-      const placement: Placement = rect.top < 48 ? "bottom" : "top";
       setTip({
         text,
-        x: rect.left + rect.width / 2,
-        y: placement === "top" ? rect.top - 8 : rect.bottom + 8,
-        placement,
+        rect: {
+          top: rect.top,
+          bottom: rect.bottom,
+          left: rect.left,
+          width: rect.width,
+        },
       });
     };
 
     const onOver = (e: Event) => {
       const target = e.target as HTMLElement | null;
-      const el = target?.closest?.("[title]") as HTMLElement | null;
+      const el = target?.closest?.("[title], [data-tooltip-text]") as HTMLElement | null;
       if (!el || el === activeRef.current) return;
 
       clearTimer();
@@ -109,15 +148,19 @@ export function TooltipLayer() {
 
     document.addEventListener("pointerover", onOver, true);
     document.addEventListener("pointerout", onOut, true);
+    document.addEventListener("pointerdown", hide, true);
     document.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("scroll", hide, true);
+    window.addEventListener("resize", hide);
     window.addEventListener("blur", hide);
 
     return () => {
       document.removeEventListener("pointerover", onOver, true);
       document.removeEventListener("pointerout", onOut, true);
+      document.removeEventListener("pointerdown", hide, true);
       document.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("scroll", hide, true);
+      window.removeEventListener("resize", hide);
       window.removeEventListener("blur", hide);
       clearTimer();
       restore();
@@ -129,12 +172,8 @@ export function TooltipLayer() {
   return (
     <div
       ref={nodeRef}
-      style={{
-        left: tip.x,
-        top: tip.y,
-        transform: tip.placement === "top" ? "translateY(-100%)" : undefined,
-      }}
-      className="fixed z-[9999] max-w-[280px] px-2.5 py-1.5 rounded-lg bg-neutral-900/95 text-neutral-100 text-[11px] leading-snug text-center border border-white/10 shadow-xl backdrop-blur-md pointer-events-none whitespace-normal animate-in fade-in duration-100"
+      style={{ animationDuration: "150ms" }}
+      className="fixed z-[9999] max-w-[280px] px-2.5 py-1.5 rounded-lg bg-neutral-900/95 text-neutral-100 text-[11px] leading-snug text-center border border-white/10 shadow-xl backdrop-blur-md pointer-events-none whitespace-normal animate-in fade-in zoom-in-95"
       role="tooltip"
     >
       {tip.text}
