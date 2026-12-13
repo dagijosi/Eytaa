@@ -228,6 +228,23 @@ fn sanitize_version(ver: &str) -> String {
         .collect()
 }
 
+fn select_platform_manifest(manifest: &ReleaseManifest) -> Result<&PlatformManifest, String> {
+    let platform_key = current_platform_key();
+
+    #[cfg(target_os = "windows")]
+    {
+        let nsis_key = format!("{platform_key}-nsis");
+        if let Some(nsis_platform) = manifest.platforms.get(&nsis_key) {
+            return Ok(nsis_platform);
+        }
+    }
+
+    manifest
+        .platforms
+        .get(platform_key)
+        .ok_or_else(|| format!("No release artifact found for {platform_key}"))
+}
+
 /// Returns the direct platform download URL from `latest.json` so the UI can
 /// also offer a "Download in Browser" fallback for download managers.
 #[tauri::command]
@@ -235,15 +252,12 @@ pub async fn get_update_download_info() -> Result<UpdateDownloadInfo, String> {
     let (_pubkey, endpoints) = read_updater_config()?;
     let client = build_http_client()?;
     let manifest = fetch_manifest_with_retries(&client, &endpoints).await?;
-    let platform_key = current_platform_key();
-    let platform = manifest
-        .platforms
-        .get(platform_key)
-        .ok_or_else(|| format!("No release artifact found for {platform_key}"))?;
+    let platform = select_platform_manifest(&manifest)?;
+    let url = platform.url.clone();
 
     Ok(UpdateDownloadInfo {
         version: manifest.version,
-        url: platform.url.clone(),
+        url,
         notes: manifest.notes,
     })
 }
@@ -284,11 +298,7 @@ pub async fn download_and_install_resumable(
     let client = build_http_client()?;
     let manifest = fetch_manifest_with_retries(&client, &endpoints).await?;
 
-    let platform_key = current_platform_key();
-    let platform = manifest
-        .platforms
-        .get(platform_key)
-        .ok_or_else(|| format!("No release artifact found for {platform_key}"))?;
+    let platform = select_platform_manifest(&manifest)?;
 
     let cache_dir = app
         .path()
@@ -639,11 +649,31 @@ async fn sleep_backoff(attempt: u32, cancel_flag: &AtomicBool) {
 fn launch_installer_and_exit(app: &AppHandle, installer_path: &Path) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     {
-        std::process::Command::new(installer_path)
-            .arg("/P")
-            .spawn()
-            .or_else(|_| std::process::Command::new(installer_path).spawn())
-            .map_err(|e| format!("Failed to launch installer: {e}"))?;
+        let is_msi = installer_path
+            .extension()
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("msi"));
+
+        if is_msi {
+            std::process::Command::new("msiexec")
+                .arg("/i")
+                .arg(installer_path)
+                .arg("/passive")
+                .spawn()
+                .or_else(|_| {
+                    std::process::Command::new("msiexec")
+                        .arg("/i")
+                        .arg(installer_path)
+                        .spawn()
+                })
+                .map_err(|e| format!("Failed to launch MSI installer: {e}"))?;
+        } else {
+            std::process::Command::new(installer_path)
+                .arg("/P")
+                .spawn()
+                .or_else(|_| std::process::Command::new(installer_path).spawn())
+                .map_err(|e| format!("Failed to launch installer: {e}"))?;
+        }
         app.exit(0);
         Ok(())
     }

@@ -4,6 +4,13 @@ All notable changes to **EYTAA** will be documented in this file.
 
 ---
 
+## [0.3.9] - 2026-12-13
+
+### 🐛 Bug Fixes
+- **Windows Updater Installer Launch Fix (`updater.rs`)**: Added `select_platform_manifest` to prefer the `windows-x86_64-nsis` (`.exe`) artifact on Windows when present in `latest.json`, and updated `launch_installer_and_exit` to launch `.msi` installers via `msiexec /i <path> /passive` (with `msiexec /i` fallback) instead of executing `.msi` files directly (which failed with `os error 193`).
+
+---
+
 ## [0.3.8] - 2026-12-13
 
 ### 💬 Subtitle Settings & Bar-Aware Positioning
