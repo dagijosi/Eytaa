@@ -13,6 +13,7 @@ import {
   Download,
   Layers,
   Search,
+  Subtitles,
 } from "lucide-react";
 import { usePlayerStore } from "../stores/playerStore";
 import { useThemeStore, DEFAULT_THEME } from "../stores/themeStore";
@@ -30,6 +31,7 @@ import { SleepSettings } from "./settings/SleepSettings";
 import { ShortcutSettings } from "./settings/ShortcutSettings";
 import { VideoSettings } from "./settings/VideoSettings";
 import { AudioSubtitleSettings } from "./settings/AudioSubtitleSettings";
+import { SubtitleSettings } from "./settings/SubtitleSettings";
 import { HistorySettings } from "./settings/HistorySettings";
 import { UpdateSettings } from "./settings/UpdateSettings";
 import { RestoreDefaultsDialog } from "./settings/shared";
@@ -42,7 +44,8 @@ const SETTINGS_SEARCH_INDEX: Array<{
   requiresAdvanced?: boolean;
 }> = [
   { tab: "playback", label: "General, Battery, Tray & Backup", keywords: "general playback resume hardware hwdec screenshot battery tray backup export import" },
-  { tab: "appearance", label: "Appearance, Eco Blur, Library & HUD", keywords: "theme accent color glass blur eco library density startup osd control bar subtitle font" },
+  { tab: "subtitles", label: "Subtitles, Placement & Styling", keywords: "subtitle placement position margin anchor top bottom font size color bold italic box outline delay encoding" },
+  { tab: "appearance", label: "Appearance, Eco Blur, Library & HUD", keywords: "theme accent color glass blur eco library density startup osd control bar" },
   { tab: "profiles", label: "Playback Profiles", keywords: "profile cinema anime night preset" },
   { tab: "video", label: "Picture Calibration & Shaders", keywords: "video brightness contrast gamma saturation hue shader", requiresAdvanced: true },
   { tab: "audio", label: "Audio, 10-Band EQ & Subtitles", keywords: "audio equalizer eq boost volume sync delay codepage subtitle", requiresAdvanced: true },
@@ -174,7 +177,7 @@ export function SettingsModal() {
   const handleModeChange = (mode: SettingsMode) => {
     setSettingsMode(mode);
     storageService.setPreference("settingsMode", mode);
-    if (mode === "simple" && !["playback", "appearance", "profiles", "shortcuts", "updates"].includes(activeTab)) {
+    if (mode === "simple" && !["playback", "subtitles", "appearance", "profiles", "shortcuts", "updates"].includes(activeTab)) {
       setActiveTab("playback");
     }
   };
@@ -399,6 +402,12 @@ export function SettingsModal() {
           : "Window behavior, Picture-in-Picture, GPU decoding, and multi-instance concurrency",
       icon: <Sliders className="w-4 h-4" />,
     },
+    subtitles: {
+      title: "Subtitles & Placement",
+      description:
+        "Customize screen anchor, vertical height, auto-lift, font styling, contrast, and sync delay",
+      icon: <Subtitles className="w-4 h-4" />,
+    },
     appearance: {
       title: "Appearance & Theme",
       description:
@@ -603,6 +612,11 @@ export function SettingsModal() {
                 allowMultipleWindows={allowMultipleWindows}
                 handleToggleMultipleWindows={handleToggleMultipleWindows}
               />
+            )}
+
+            {/* SUBTITLES TAB */}
+            {activeTab === "subtitles" && (
+              <SubtitleSettings onLoadExternalSubtitle={handleLoadExternalSubtitle} />
             )}
 
             {/* APPEARANCE & THEME PERSONALIZATION TAB */}

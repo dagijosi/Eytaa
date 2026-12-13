@@ -1,5 +1,6 @@
 export type SettingsTab =
   | "playback"
+  | "subtitles"
   | "appearance"
   | "profiles"
   | "sleep"

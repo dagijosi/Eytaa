@@ -354,6 +354,8 @@ export interface ThemeSettings {
   subBorderColor: string;
   subBorderSize: number;
   subMarginY: number;
+  subAnchor: "bottom" | "top";
+  subAutoLift: boolean;
 
   // Performance, Motion, Library & HUD Customization
   ecoBlur: boolean;
@@ -399,7 +401,9 @@ export const DEFAULT_THEME: ThemeSettings = {
   subBgColor: "rgba(0,0,0,0.75)",
   subBorderColor: "#000000",
   subBorderSize: 3,
-  subMarginY: 65,
+  subMarginY: 45,
+  subAnchor: "bottom",
+  subAutoLift: true,
   ecoBlur: false,
   motionPreset: "crisp",
   autoEcoOnBattery: true,
@@ -614,79 +618,117 @@ function hexToAssColor(hex: string, alpha: number = 0): string {
   }
 }
 
-export async function syncSubtitlesToMpv(theme: ThemeSettings) {
-  try {
-    // 1. Force override ASS styles so user selections take effect
-    await playerService.setMpvProperty("sub-ass-override", "force");
-    await playerService.setMpvProperty("sub-use-margins", "yes");
+let currentTopBarVisible = false;
+let currentBottomBarVisible = false;
 
-    // 2. Base font properties (standard text tracks like SRT, WebVTT)
-    await playerService.setMpvProperty("sub-color", theme.subColor);
-    await playerService.setMpvProperty("sub-font-size", theme.subSize);
-    if (theme.subFont) {
-      await playerService.setMpvProperty("sub-font", theme.subFont);
-    }
-    await playerService.setMpvProperty("sub-bold", theme.subBold ? "yes" : "no");
-    await playerService.setMpvProperty("sub-italic", theme.subItalic ? "yes" : "no");
-    await playerService.setMpvProperty("sub-margin-y", theme.subMarginY ?? 65);
+export function setSubtitleBarsVisible(topVisible: boolean, bottomVisible: boolean) {
+  currentTopBarVisible = topVisible;
+  currentBottomBarVisible = bottomVisible;
+}
 
-    // 3. Subtitle background & outline styling
-    if (theme.subBgStyle === "box") {
-      // Cinema Box mode (Netflix-style dark pill behind text)
-      await playerService.setMpvProperty("sub-border-style", "background-box");
-      await playerService.setMpvProperty("sub-back-color", "#A0000000");
-      await playerService.setMpvProperty("sub-outline-color", "#A0000000");
-      await playerService.setMpvProperty("sub-border-size", 0);
-      await playerService.setMpvProperty("sub-outline-size", 0);
-      await playerService.setMpvProperty("sub-shadow-offset", 0);
-    } else if (theme.subBgStyle === "outline") {
-      // Outline stroke mode
-      await playerService.setMpvProperty("sub-border-style", "outline-and-shadow");
-      await playerService.setMpvProperty("sub-back-color", "#00000000");
-      await playerService.setMpvProperty("sub-border-size", theme.subBorderSize ?? 3);
-      await playerService.setMpvProperty("sub-outline-size", theme.subBorderSize ?? 3);
-      await playerService.setMpvProperty("sub-border-color", theme.subBorderColor ?? "#000000");
-      await playerService.setMpvProperty("sub-outline-color", theme.subBorderColor ?? "#000000");
-      await playerService.setMpvProperty("sub-shadow-offset", 0);
-    } else {
-      // Clean drop shadow mode
-      await playerService.setMpvProperty("sub-border-style", "outline-and-shadow");
-      await playerService.setMpvProperty("sub-back-color", "#00000000");
-      await playerService.setMpvProperty("sub-border-size", 0);
-      await playerService.setMpvProperty("sub-outline-size", 0);
-      await playerService.setMpvProperty("sub-shadow-offset", 2);
-      await playerService.setMpvProperty("sub-shadow-color", "#000000");
-    }
+export function computeEffectiveSubPos(
+  theme: Pick<ThemeSettings, "subMarginY" | "subAnchor" | "subAutoLift">,
+  topBarVisible: boolean,
+  bottomBarVisible: boolean,
+): number {
+  const margin = Math.max(0, Math.min(220, theme.subMarginY ?? 45));
+  const anchor = theme.subAnchor ?? "bottom";
+  const autoLift = theme.subAutoLift ?? true;
 
-    // 4. Force ASS/SSA subtitle engine overrides (for MKV with embedded ASS tracks)
-    const assOverrides: string[] = [
-      `FontName=${theme.subFont || "Segoe UI"}`,
-      `PrimaryColour=${hexToAssColor(theme.subColor, 0)}`,
-      theme.subBold ? "Bold=1" : "Bold=0",
-      theme.subItalic ? "Italic=1" : "Italic=0",
-    ];
-
-    if (theme.subBgStyle === "box") {
-      assOverrides.push("BorderStyle=3");
-      assOverrides.push("BackColour=&H80000000");
-      assOverrides.push("Outline=0");
-      assOverrides.push("Shadow=0");
-    } else if (theme.subBgStyle === "outline") {
-      assOverrides.push("BorderStyle=1");
-      assOverrides.push(`Outline=${theme.subBorderSize ?? 3}`);
-      assOverrides.push(`OutlineColour=${hexToAssColor(theme.subBorderColor || "#000000", 0)}`);
-      assOverrides.push("Shadow=0");
-    } else {
-      assOverrides.push("BorderStyle=1");
-      assOverrides.push("Outline=0");
-      assOverrides.push("Shadow=2");
-      assOverrides.push("BackColour=&H00000000");
-    }
-
-    await playerService.setMpvProperty("sub-ass-style-overrides", assOverrides.join(","));
-  } catch (err) {
-    console.warn("Syncing subtitle settings to MPV warning:", err);
+  if (anchor === "top") {
+    // Map 0..220 -> 2%..35% from top; keep just below TopBar (>= 8%) when TopBar is visible
+    const basePos = 2 + Math.round((margin / 220) * 33);
+    return autoLift && topBarVisible ? Math.max(basePos, 8) : basePos;
   }
+
+  // Map 0..220 -> 98%..65% from top; keep just above ControlBar (<= 89%) when ControlBar is visible
+  const basePos = 98 - Math.round((margin / 220) * 33);
+  return autoLift && bottomBarVisible ? Math.min(basePos, 89) : basePos;
+}
+
+async function safeSetSubProp(name: string, value: string | number | boolean): Promise<void> {
+  try {
+    await playerService.setMpvProperty(name, value);
+  } catch {
+    // Ignore version-specific mpv property aliases so remaining properties always apply
+  }
+}
+
+export async function syncSubtitlesToMpv(theme: ThemeSettings) {
+  // 1. Force override ASS styles & use sub-pos as the universal placement coordinate
+  await safeSetSubProp("sub-ass-override", "force");
+  await safeSetSubProp("sub-use-margins", "yes");
+  await safeSetSubProp("sub-margin-y", 0);
+  await safeSetSubProp(
+    "sub-pos",
+    computeEffectiveSubPos(theme, currentTopBarVisible, currentBottomBarVisible),
+  );
+
+  // 2. Base font properties (standard text tracks like SRT, WebVTT, and forced ASS)
+  await safeSetSubProp("sub-color", theme.subColor);
+  await safeSetSubProp("sub-font-size", theme.subSize);
+  if (theme.subFont) {
+    await safeSetSubProp("sub-font", theme.subFont);
+  }
+  await safeSetSubProp("sub-bold", theme.subBold ? "yes" : "no");
+  await safeSetSubProp("sub-italic", theme.subItalic ? "yes" : "no");
+
+  // 3. Subtitle background, outline & drop-shadow styling (universal + 0.39+ aliases)
+  if (theme.subBgStyle === "box") {
+    await safeSetSubProp("sub-border-style", "background-box");
+    await safeSetSubProp("sub-back-color", "#B0000000");
+    await safeSetSubProp("sub-border-color", "#B0000000");
+    await safeSetSubProp("sub-outline-color", "#B0000000");
+    await safeSetSubProp("sub-border-size", 0);
+    await safeSetSubProp("sub-outline-size", 0);
+    await safeSetSubProp("sub-shadow-offset", 0);
+  } else if (theme.subBgStyle === "outline") {
+    const borderSize = theme.subBorderSize ?? 3;
+    const borderColor = theme.subBorderColor ?? "#000000";
+    await safeSetSubProp("sub-border-style", "outline-and-shadow");
+    await safeSetSubProp("sub-back-color", "#00000000");
+    await safeSetSubProp("sub-border-size", borderSize);
+    await safeSetSubProp("sub-outline-size", borderSize);
+    await safeSetSubProp("sub-border-color", borderColor);
+    await safeSetSubProp("sub-outline-color", borderColor);
+    await safeSetSubProp("sub-shadow-offset", 1);
+    await safeSetSubProp("sub-shadow-color", "#80000000");
+  } else {
+    // Clean drop shadow mode (no outline, strong soft shadow)
+    await safeSetSubProp("sub-border-style", "outline-and-shadow");
+    await safeSetSubProp("sub-back-color", "#00000000");
+    await safeSetSubProp("sub-border-size", 0);
+    await safeSetSubProp("sub-outline-size", 0);
+    await safeSetSubProp("sub-shadow-offset", 3);
+    await safeSetSubProp("sub-shadow-color", "#D0000000");
+  }
+
+  // 4. Force ASS/SSA subtitle engine overrides (for MKV with embedded ASS tracks)
+  const assOverrides: string[] = [
+    `FontName=${theme.subFont || "Segoe UI"}`,
+    `PrimaryColour=${hexToAssColor(theme.subColor, 0)}`,
+    theme.subBold ? "Bold=1" : "Bold=0",
+    theme.subItalic ? "Italic=1" : "Italic=0",
+  ];
+
+  if (theme.subBgStyle === "box") {
+    assOverrides.push("BorderStyle=3");
+    assOverrides.push("BackColour=&H50000000");
+    assOverrides.push("Outline=6");
+    assOverrides.push("Shadow=0");
+  } else if (theme.subBgStyle === "outline") {
+    assOverrides.push("BorderStyle=1");
+    assOverrides.push(`Outline=${theme.subBorderSize ?? 3}`);
+    assOverrides.push(`OutlineColour=${hexToAssColor(theme.subBorderColor || "#000000", 0)}`);
+    assOverrides.push("Shadow=1");
+  } else {
+    assOverrides.push("BorderStyle=1");
+    assOverrides.push("Outline=0");
+    assOverrides.push("Shadow=3");
+    assOverrides.push("BackColour=&H40000000");
+  }
+
+  await safeSetSubProp("sub-ass-style-overrides", assOverrides.join(","));
 }
 
 interface ThemeStoreState extends ThemeSettings {
@@ -715,6 +757,8 @@ interface ThemeStoreState extends ThemeSettings {
   setSubBorderSize: (size: number) => Promise<void>;
   setSubBorderColor: (color: string) => Promise<void>;
   setSubMarginY: (margin: number) => Promise<void>;
+  setSubAnchor: (anchor: "bottom" | "top") => Promise<void>;
+  setSubAutoLift: (autoLift: boolean) => Promise<void>;
   saveCustomTheme: (name: string) => Promise<void>;
   deleteCustomTheme: (id: string) => Promise<void>;
   applyCustomTheme: (id: string) => Promise<void>;
@@ -932,8 +976,23 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => ({
   },
 
   setSubMarginY: async (margin) => {
-    set({ subMarginY: margin });
-    const full = { ...get(), subMarginY: margin };
+    const clamped = Math.max(0, Math.min(220, margin));
+    set({ subMarginY: clamped });
+    const full = { ...get(), subMarginY: clamped };
+    await syncSubtitlesToMpv(full);
+    await storageService.setPreference("userThemeSettings", full);
+  },
+
+  setSubAnchor: async (anchor) => {
+    set({ subAnchor: anchor });
+    const full = { ...get(), subAnchor: anchor };
+    await syncSubtitlesToMpv(full);
+    await storageService.setPreference("userThemeSettings", full);
+  },
+
+  setSubAutoLift: async (autoLift) => {
+    set({ subAutoLift: autoLift });
+    const full = { ...get(), subAutoLift: autoLift };
     await syncSubtitlesToMpv(full);
     await storageService.setPreference("userThemeSettings", full);
   },
@@ -970,6 +1029,8 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => ({
         subBorderColor: current.subBorderColor,
         subBorderSize: current.subBorderSize,
         subMarginY: current.subMarginY,
+        subAnchor: current.subAnchor,
+        subAutoLift: current.subAutoLift,
         motionPreset: current.motionPreset,
         uiDensity: current.uiDensity,
         uiSurfaceContrast: current.uiSurfaceContrast,
@@ -1031,6 +1092,8 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => ({
         subBorderColor: s.subBorderColor,
         subBorderSize: s.subBorderSize,
         subMarginY: s.subMarginY,
+        subAnchor: s.subAnchor,
+        subAutoLift: s.subAutoLift,
         motionPreset: s.motionPreset,
         uiDensity: s.uiDensity,
         uiSurfaceContrast: s.uiSurfaceContrast,
@@ -1074,6 +1137,8 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => ({
         subBorderColor: src.subBorderColor,
         subBorderSize: src.subBorderSize,
         subMarginY: src.subMarginY,
+        subAnchor: src.subAnchor,
+        subAutoLift: src.subAutoLift,
         motionPreset: src.motionPreset,
         uiDensity: src.uiDensity,
         uiSurfaceContrast: src.uiSurfaceContrast,
@@ -1135,6 +1200,8 @@ export const useThemeStore = create<ThemeStoreState>((set, get) => ({
         subBorderColor: incoming.subBorderColor || get().subBorderColor,
         subBorderSize: incoming.subBorderSize ?? get().subBorderSize,
         subMarginY: incoming.subMarginY ?? get().subMarginY,
+        subAnchor: incoming.subAnchor ?? get().subAnchor,
+        subAutoLift: incoming.subAutoLift ?? get().subAutoLift,
         motionPreset: incoming.motionPreset || get().motionPreset,
         uiDensity: incoming.uiDensity || get().uiDensity,
         uiSurfaceContrast: incoming.uiSurfaceContrast || get().uiSurfaceContrast,

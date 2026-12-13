@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect } from "react";
-import { Headphones, Subtitles, Check, Moon, Globe, Search } from "lucide-react";
+import { Headphones, Subtitles, Check, Moon, Globe, Search, Sliders } from "lucide-react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useThemeStore } from "../../stores/themeStore";
 import { usePlayerStore } from "../../stores/playerStore";
+import { useShallow } from "zustand/react/shallow";
 import { storageService } from "../../services/storage/storageService";
 import type { TrackInfo } from "../../services/player/types";
 import { activeBtnStyle } from "./shared";
@@ -205,8 +206,48 @@ export function SubtitleMenu({
   secondarySubtitleTrackId,
   onSelectSecondarySubtitleTrack,
 }: SubtitleMenuProps) {
-  const { accentColor, accentGlow } = useThemeStore();
+  const {
+    accentColor,
+    accentGlow,
+    accentText,
+    subSize,
+    subColor,
+    subBold,
+    subItalic,
+    subBgStyle,
+    subMarginY,
+    subAnchor,
+    setSubSize,
+    setSubColor,
+    setSubBold,
+    setSubItalic,
+    setSubBgStyle,
+    setSubMarginY,
+    setSubAnchor,
+  } = useThemeStore(
+    useShallow((s) => ({
+      accentColor: s.accentColor,
+      accentGlow: s.accentGlow,
+      accentText: s.accentText,
+      subSize: s.subSize,
+      subColor: s.subColor,
+      subBold: s.subBold,
+      subItalic: s.subItalic,
+      subBgStyle: s.subBgStyle,
+      subMarginY: s.subMarginY,
+      subAnchor: s.subAnchor,
+      setSubSize: s.setSubSize,
+      setSubColor: s.setSubColor,
+      setSubBold: s.setSubBold,
+      setSubItalic: s.setSubItalic,
+      setSubBgStyle: s.setSubBgStyle,
+      setSubMarginY: s.setSubMarginY,
+      setSubAnchor: s.setSubAnchor,
+    })),
+  );
+  const toggleSettingsModal = usePlayerStore((s) => s.toggleSettingsModal);
   const [showSubMenu, setShowSubMenu] = useState(false);
+  const [subMenuTab, setSubMenuTab] = useState<"tracks" | "customize">("tracks");
   const subMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -252,10 +293,221 @@ export function SubtitleMenu({
         </button>
 
         {showSubMenu && (
-          <div className="absolute bottom-full mb-2 right-0 origin-bottom-right ui-popover p-1.5 flex flex-col gap-1 min-w-[200px] z-50 text-xs animate-in fade-in zoom-in-95">
-            <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-neutral-400 border-b border-white/5 mb-0.5">
-              Subtitles
+          <div className="absolute bottom-full mb-2 right-0 origin-bottom-right ui-popover p-1.5 flex flex-col gap-1 min-w-[235px] z-50 text-xs animate-in fade-in zoom-in-95">
+            {/* Compact Tab Switcher */}
+            <div className="grid grid-cols-2 gap-1 p-0.5 rounded-lg bg-black/40 border border-white/10 mb-0.5">
+              <button
+                type="button"
+                onClick={() => setSubMenuTab("tracks")}
+                style={subMenuTab === "tracks" ? { backgroundColor: accentColor, color: accentText } : undefined}
+                className={`py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+                  subMenuTab === "tracks" ? "shadow-xs" : "text-neutral-400 hover:text-white"
+                }`}
+              >
+                Tracks &amp; Sync
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubMenuTab("customize")}
+                style={subMenuTab === "customize" ? { backgroundColor: accentColor, color: accentText } : undefined}
+                className={`py-1 rounded-md text-[11px] font-semibold transition cursor-pointer ${
+                  subMenuTab === "customize" ? "shadow-xs" : "text-neutral-400 hover:text-white"
+                }`}
+              >
+                Customize
+              </button>
             </div>
+
+            {subMenuTab === "customize" ? (
+              <div className="p-1.5 flex flex-col gap-2.5">
+                {/* Anchor: Bottom / Top */}
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                    Anchor
+                  </span>
+                  <div className="flex gap-1 bg-black/40 p-0.5 rounded-md border border-white/10">
+                    {(["bottom", "top"] as const).map((anchor) => (
+                      <button
+                        key={anchor}
+                        type="button"
+                        onClick={() => void setSubAnchor(anchor)}
+                        style={subAnchor === anchor ? { backgroundColor: accentColor, color: accentText } : undefined}
+                        className={`px-2 py-0.5 rounded text-[10px] font-semibold capitalize transition cursor-pointer ${
+                          subAnchor === anchor ? "shadow-xs" : "text-neutral-400 hover:text-white"
+                        }`}
+                      >
+                        {anchor}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Vertical Position */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="font-semibold uppercase tracking-wider text-neutral-400">
+                      Position ({subAnchor === "top" ? "Top" : "Bottom"})
+                    </span>
+                    <span className="font-mono text-neutral-200 font-bold">{subMarginY} px</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void setSubMarginY((subMarginY ?? 45) - 10)}
+                      className="px-1.5 py-0.5 rounded bg-white/[0.07] hover:bg-white/15 text-[10px] font-mono text-neutral-300 cursor-pointer"
+                      title="Move subtitles lower"
+                    >
+                      Lower
+                    </button>
+                    <input
+                      type="range"
+                      min={0}
+                      max={220}
+                      step={2}
+                      value={subMarginY ?? 45}
+                      onChange={(e) => void setSubMarginY(Number(e.target.value))}
+                      style={{ accentColor }}
+                      className="flex-1 h-1 bg-white/20 rounded-lg cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void setSubMarginY((subMarginY ?? 45) + 10)}
+                      className="px-1.5 py-0.5 rounded bg-white/[0.07] hover:bg-white/15 text-[10px] font-mono text-neutral-300 cursor-pointer"
+                      title="Move subtitles higher"
+                    >
+                      Higher
+                    </button>
+                  </div>
+                </div>
+
+                {/* Font Size */}
+                <div className="space-y-1">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="font-semibold uppercase tracking-wider text-neutral-400">Size</span>
+                    <span className="font-mono text-neutral-200 font-bold">{subSize} pt</span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void setSubSize(Math.max(20, subSize - 4))}
+                      className="px-1.5 py-0.5 rounded bg-white/[0.07] hover:bg-white/15 text-[10px] font-mono text-neutral-300 cursor-pointer"
+                    >
+                      -
+                    </button>
+                    <input
+                      type="range"
+                      min={20}
+                      max={100}
+                      value={subSize}
+                      onChange={(e) => void setSubSize(Number(e.target.value))}
+                      style={{ accentColor }}
+                      className="flex-1 h-1 bg-white/20 rounded-lg cursor-pointer"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void setSubSize(Math.min(100, subSize + 4))}
+                      className="px-1.5 py-0.5 rounded bg-white/[0.07] hover:bg-white/15 text-[10px] font-mono text-neutral-300 cursor-pointer"
+                    >
+                      +
+                    </button>
+                  </div>
+                </div>
+
+                {/* Color Swatches */}
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                    Color
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    {["#ffffff", "#fde047", "#38bdf8", "#4ade80", "#fda4af"].map((hex) => {
+                      const active = subColor.toLowerCase() === hex.toLowerCase();
+                      return (
+                        <button
+                          key={hex}
+                          type="button"
+                          onClick={() => void setSubColor(hex)}
+                          style={{ backgroundColor: hex }}
+                          className={`w-4 h-4 rounded-full border transition cursor-pointer ${
+                            active ? "border-white scale-110" : "border-white/25 opacity-80 hover:opacity-100"
+                          }`}
+                        />
+                      );
+                    })}
+                    <input
+                      type="color"
+                      value={subColor}
+                      onChange={(e) => void setSubColor(e.target.value)}
+                      className="w-5 h-5 rounded border-none bg-transparent cursor-pointer"
+                      title="Custom color"
+                    />
+                  </div>
+                </div>
+
+                {/* Contrast Style & Weight */}
+                <div className="flex items-center justify-between gap-1.5">
+                  <div className="flex gap-1">
+                    {(
+                      [
+                        { id: "outline", label: "Outline" },
+                        { id: "box", label: "Box" },
+                        { id: "none", label: "Shadow" },
+                      ] as const
+                    ).map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => void setSubBgStyle(s.id)}
+                        style={subBgStyle === s.id ? { backgroundColor: accentColor, color: accentText } : undefined}
+                        className={`px-2 py-0.5 rounded text-[10px] font-semibold transition cursor-pointer ${
+                          subBgStyle === s.id
+                            ? "shadow-xs"
+                            : "bg-white/[0.07] text-neutral-300 hover:bg-white/15"
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => void setSubBold(!subBold)}
+                      style={subBold ? { backgroundColor: accentColor, color: accentText } : undefined}
+                      className={`w-6 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
+                        subBold ? "shadow-xs" : "bg-white/[0.07] text-neutral-300 hover:bg-white/15"
+                      }`}
+                      title="Bold"
+                    >
+                      B
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void setSubItalic(!subItalic)}
+                      style={subItalic ? { backgroundColor: accentColor, color: accentText } : undefined}
+                      className={`w-6 py-0.5 rounded text-[10px] italic font-serif transition cursor-pointer ${
+                        subItalic ? "shadow-xs" : "bg-white/[0.07] text-neutral-300 hover:bg-white/15"
+                      }`}
+                      title="Italic"
+                    >
+                      I
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowSubMenu(false);
+                    toggleSettingsModal(true, "subtitles");
+                  }}
+                  className="mt-0.5 flex items-center justify-center gap-1.5 w-full py-1.5 rounded-lg bg-white/[0.07] hover:bg-white/15 text-[11px] font-medium text-neutral-200 transition cursor-pointer"
+                >
+                  <Sliders className="w-3 h-3" />
+                  <span>Full Subtitle Settings…</span>
+                </button>
+              </div>
+            ) : (
+              <>
             <button
               onClick={() => {
                 onSelectSubtitleTrack(0);
@@ -405,6 +657,8 @@ export function SubtitleMenu({
                   </button>
                 )}
               </div>
+            )}
+              </>
             )}
           </div>
         )}

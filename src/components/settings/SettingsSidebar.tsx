@@ -9,6 +9,7 @@ import {
   Palette,
   Download,
   Layers,
+  Subtitles,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import type { SettingsMode, SettingsTab } from "./types";
@@ -42,6 +43,7 @@ export function SettingsSidebar({
 }: SettingsSidebarProps) {
   const simpleTabs: TabNavItem[] = [
     { id: "playback", label: "General", icon: Sliders },
+    { id: "subtitles", label: "Subtitles", icon: Subtitles },
     { id: "appearance", label: "Appearance", icon: Palette },
     { id: "profiles", label: "Profiles", icon: Layers },
     { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
@@ -50,6 +52,7 @@ export function SettingsSidebar({
 
   const advancedCoreTabs: TabNavItem[] = [
     { id: "playback", label: "General", icon: Sliders },
+    { id: "subtitles", label: "Subtitles", icon: Subtitles },
     { id: "appearance", label: "Appearance", icon: Palette },
     { id: "profiles", label: "Profiles", icon: Layers },
     { id: "updates", label: "Updates", icon: Download },

@@ -4,6 +4,17 @@ All notable changes to **EYTAA** will be documented in this file.
 
 ---
 
+## [0.3.8] - 2026-12-13
+
+### 💬 Subtitle Settings & Bar-Aware Positioning
+- **Dedicated Subtitles Settings & Track Menu Controls (`SubtitleSettings.tsx`, `SettingsModal.tsx`, `SettingsSidebar.tsx`, `TrackMenus.tsx`, `themeStore.ts`)**: Added a dedicated Subtitles settings panel with font family, outline/box/drop-shadow style, legacy codepage encoding, vertical anchor (`top`/`bottom`), and auto-lift controls, alongside expanded quick subtitle controls in the control bar track menu.
+- **Bar-Aware Subtitle Clearance (`App.tsx`, `themeStore.ts`, `mpvPlayerService.ts`)**: Added `computeEffectiveSubPos` and `setSubtitleBarsVisible` so subtitles dynamically clear the TopBar and ControlBar when visible while respecting user anchor and vertical position preferences.
+
+### 🐛 Bug Fixes
+- **Tooltip Positioning & Entrance Fix (`TooltipLayer.tsx`)**: Measured actual tooltip dimensions in `useLayoutEffect` to place tooltips above or below hovered controls based on available viewport space without covering the trigger, removed conflicting `translateY(-100%)` / horizontal entrance slide, and dismissed tooltips on `pointerdown` and `resize`.
+
+---
+
 ## [0.3.7] - 2026-12-13
 
 ### 🎬 Video Scaling & Aspect Ratio Controls

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback, lazy, Suspense } from "react"
 import { MotionConfig } from "framer-motion";
 import { useShallow } from "zustand/react/shallow";
 import { usePlayerStore } from "./stores/playerStore";
-import { useThemeStore, syncSubtitlesToMpv } from "./stores/themeStore";
+import { useThemeStore, syncSubtitlesToMpv, setSubtitleBarsVisible, computeEffectiveSubPos } from "./stores/themeStore";
 import { TopBar } from "./components/TopBar";
 import { ControlBar } from "./components/ControlBar";
 import { CenterOSD } from "./components/CenterOSD";
@@ -194,6 +194,8 @@ export default function App() {
   const {
     initializeTheme,
     subMarginY,
+    subAnchor,
+    subAutoLift,
     motionPreset,
     autoEcoOnBattery,
     batteryEcoActive,
@@ -202,6 +204,8 @@ export default function App() {
     useShallow((s) => ({
       initializeTheme: s.initializeTheme,
       subMarginY: s.subMarginY,
+      subAnchor: s.subAnchor,
+      subAutoLift: s.subAutoLift,
       motionPreset: s.motionPreset,
       autoEcoOnBattery: s.autoEcoOnBattery,
       batteryEcoActive: s.batteryEcoActive,
@@ -1007,15 +1011,16 @@ export default function App() {
     isPlaylistOpen ||
     isSettingsOpen;
 
-  // Elevate subtitles above the bottom control bar so they are never obscured, respecting user's base margin
+  // Keep subtitles clear of TopBar & ControlBar when visible, while honoring user anchor & vertical position
   useEffect(() => {
-    const baseMargin = subMarginY ?? 65;
-    if (showBottomBar) {
-      playerService.setSubtitleMarginY(baseMargin + 24);
-    } else {
-      playerService.setSubtitleMarginY(baseMargin);
-    }
-  }, [showBottomBar, subMarginY]);
+    setSubtitleBarsVisible(showTopBar, showBottomBar);
+    const effectivePos = computeEffectiveSubPos(
+      { subMarginY, subAnchor, subAutoLift },
+      showTopBar,
+      showBottomBar,
+    );
+    playerService.setSubtitlePosition(effectivePos);
+  }, [showTopBar, showBottomBar, subMarginY, subAnchor, subAutoLift]);
 
   const reducedMotionMode: "user" | "always" =
     motionPreset === "instant" || (autoEcoOnBattery && batteryEcoActive && motionPreset === "minimal")
