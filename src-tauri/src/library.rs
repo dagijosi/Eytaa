@@ -228,6 +228,10 @@ fn is_generic_folder_name(name: &str) -> bool {
         "cartoon", "kdrama", "dramas", "drama", "media", "videos", "video", "movies",
         "movie", "subs", "subtitles", "subtitle", "extras", "bonus", "content", "other",
         "others", "misc", "downloads", "download", "library", "collection",
+        "telegram", "telegram desktop", "telegram downloads", "telegramdownloads",
+        "whatsapp", "discord", "torrents", "torrent", "qbittorrent", "utorrent",
+        "bittorrent", "completed", "incomplete", "temp", "tmp", "incoming",
+        "unsorted", "new folder", "desktop", "documents",
     ];
     if generic.contains(&lower) {
         return true;
@@ -571,14 +575,33 @@ pub fn parse_media_info(
         let (_, _, extra_s_from_name) = clean_series_name_and_extract_metadata(&raw_show);
         let season_from_name = if start_pos > 2 { extra_s_from_name } else { None };
 
-        // When the SxxExx tag is at the beginning of the file (e.g. "S01E01 Pilot.mkv"
-        // or "[S1-E01] EVILIVE"), prefer the folder-derived series name; only fall back
-        // to the text after the tag when no usable folder name exists.
+        // When the SxxExx tag is at the beginning of the file (e.g. "S01E01 Pilot.mkv",
+        // "[S1-E01] EVILIVE", or "S01E06 The Devils Plan B 2026 720p X265.mkv"):
+        // - Prefer the text after the tag if the immediate parent folder is generic
+        //   (e.g. Telegram / Downloads) so we don't adopt an unrelated folder name or
+        //   walk up to a user directory like "C:\Users\Alice".
+        // - Also prefer the text after the tag if it looks like a full release name
+        //   (contains a release year alongside a title), not a bare episode title.
+        // - Otherwise prefer the folder-derived series name (e.g. "Breaking Bad/S01E01 Pilot.mkv").
+        let after_tag_cleaned = strip_scene_noise(&clean_word_delimiters(after_tag));
+        let (after_tag_title, after_tag_year, _) =
+            clean_series_name_and_extract_metadata(&after_tag_cleaned);
+        let parent_is_generic = path
+            .parent()
+            .and_then(|p| p.file_name())
+            .and_then(|n| n.to_str())
+            .map(is_generic_folder_name)
+            .unwrap_or(true);
+        let after_tag_has_full_title =
+            after_tag_title.chars().count() >= 2 && (parent_is_generic || after_tag_year.is_some());
+
         let mut show_name = if start_pos <= 2 {
-            if !folder_name.is_empty() {
+            if after_tag_has_full_title {
+                after_tag_cleaned
+            } else if !folder_name.is_empty() {
                 folder_name.clone()
             } else {
-                strip_scene_noise(&clean_word_delimiters(after_tag))
+                after_tag_cleaned
             }
         } else {
             strip_scene_noise(&clean_word_delimiters(&raw_show))
@@ -1415,4 +1438,68 @@ pub fn import_collection_from_file(file_path: String) -> Result<SharedCollection
     let parsed: SharedCollectionPayload = serde_json::from_str(&content)
         .map_err(|e| format!("Invalid collection file: {}", e))?;
     Ok(parsed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parses_leading_sxxexx_in_telegram_folder() {
+        let path = Path::new("C:/Users/Alice/Downloads/Telegram Desktop/S01E06 The Devils Plan B 2026 720p X265.mkv");
+        let (title, category, series, season, episode, ep_title, year) =
+            parse_media_info(path, "S01E06 The Devils Plan B 2026 720p X265.mkv", "video");
+
+        assert_eq!(title, "The Devils Plan B • S01E06");
+        assert_eq!(category.as_deref(), Some("series"));
+        assert_eq!(series.as_deref(), Some("The Devils Plan B"));
+        assert_eq!(season, Some(1));
+        assert_eq!(episode, Some(6));
+        assert_eq!(ep_title, None);
+        assert_eq!(year.as_deref(), Some("2026"));
+    }
+
+    #[test]
+    fn parses_leading_sxxexx_in_telegram_root_folder() {
+        let path = Path::new("D:/Telegram/S01E06 The Devils Plan B 2026 720p X265.mkv");
+        let (title, category, series, season, episode, ep_title, year) =
+            parse_media_info(path, "S01E06 The Devils Plan B 2026 720p X265.mkv", "video");
+
+        assert_eq!(title, "The Devils Plan B • S01E06");
+        assert_eq!(category.as_deref(), Some("series"));
+        assert_eq!(series.as_deref(), Some("The Devils Plan B"));
+        assert_eq!(season, Some(1));
+        assert_eq!(episode, Some(6));
+        assert_eq!(ep_title, None);
+        assert_eq!(year.as_deref(), Some("2026"));
+    }
+
+    #[test]
+    fn prefers_folder_name_for_bare_episode_title() {
+        let path = Path::new("D:/Shows/Breaking Bad/S01E01 Pilot.mkv");
+        let (title, category, series, season, episode, ep_title, year) =
+            parse_media_info(path, "S01E01 Pilot.mkv", "video");
+
+        assert_eq!(title, "Breaking Bad • S01E01");
+        assert_eq!(category.as_deref(), Some("series"));
+        assert_eq!(series.as_deref(), Some("Breaking Bad"));
+        assert_eq!(season, Some(1));
+        assert_eq!(episode, Some(1));
+        assert_eq!(ep_title, None);
+        assert_eq!(year, None);
+    }
+
+    #[test]
+    fn prefers_after_tag_when_release_year_present_in_arbitrary_folder() {
+        let path = Path::new("D:/MiscBox/S01E06 The Devils Plan B 2026 720p X265.mkv");
+        let (title, category, series, season, episode, _ep_title, year) =
+            parse_media_info(path, "S01E06 The Devils Plan B 2026 720p X265.mkv", "video");
+
+        assert_eq!(title, "The Devils Plan B • S01E06");
+        assert_eq!(category.as_deref(), Some("series"));
+        assert_eq!(series.as_deref(), Some("The Devils Plan B"));
+        assert_eq!(season, Some(1));
+        assert_eq!(episode, Some(6));
+        assert_eq!(year.as_deref(), Some("2026"));
+    }
 }

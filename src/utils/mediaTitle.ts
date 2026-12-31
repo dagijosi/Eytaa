@@ -86,6 +86,21 @@ export function formatMediaTitle(rawTitle?: string | null, filePath?: string | n
     return `${showName} • ${epBadge}`;
   }
 
+  // 1a. Check for leading SxxExx pattern: "S01E06 Show Name 2026 720p x265"
+  const leadingTvPattern = /^[sS](\d{1,2})[.\s_-]*[eE](\d{1,3})(?:[.\s_-]*[eE]\d{1,3})*[.\s_-]+(.*)$/;
+  const leadingTvMatch = cleaned.match(leadingTvPattern);
+  if (leadingTvMatch) {
+    const season = leadingTvMatch[1].padStart(2, "0");
+    const episode = leadingTvMatch[2].padStart(2, "0");
+    const rest = cleanEpisodeTitle(leadingTvMatch[3] || "");
+    const showName = cleanShowOrMovieName(rest);
+    const epBadge = `S${season}E${episode}`;
+    if (showName) {
+      return `${showName} • ${epBadge}`;
+    }
+    return epBadge;
+  }
+
   // 1b. Check for written Season and Episode: "Show Name Season 1 Episode 2" or "Show Name season 1, episode 2"
   const writtenTvPattern = /(.*?)[.\s_,-]+(?:season|series)[.\s_,-]*(\d{1,2})[.\s_,-]+(?:episode|ep)[.\s_,-]*(\d{1,3})(?:[.\s_,-]+(.*))?$/i;
   const writtenTvMatch = cleaned.match(writtenTvPattern);

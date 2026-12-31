@@ -4,6 +4,18 @@ All notable changes to **EYTAA** will be documented in this file.
 
 ---
 
+## [0.3.10] - 2026-12-31
+
+### 🐛 Bug Fixes
+- **Leading `SxxExx` Filename Parsing (`library.rs`, `mediaTitle.ts`, `db/mod.rs`)**: Fixed TV episode filenames that start with a season/episode tag (e.g. `S01E06 The Devils Plan B 2026 720p X265.mkv`) being mislabeled with parent folder names like `Telegram` instead of the show title.
+  - Added common download, messaging, and temp folders (`telegram`, `telegram desktop`, `telegram downloads`, `whatsapp`, `discord`, `torrents`, `qbittorrent`, `utorrent`, `bittorrent`, `temp`, `tmp`, `incoming`, `unsorted`, `new folder`, `desktop`, `documents`) to `is_generic_folder_name`.
+  - Updated `parse_media_info` to prefer the cleaned title after a leading `SxxExx` tag when the immediate parent folder is generic (preventing ancestor fallback to user directories) or when the text after the tag includes a release year, while keeping folder-name preference for bare episode titles inside show folders.
+  - Added `leadingTvPattern` in `formatMediaTitle` so leading `SxxExx` filenames format cleanly as `Show • SxxExx` in the frontend.
+  - Bumped `PARSER_VERSION` from `3` to `4` so existing non-overridden library items reclassify automatically on next launch.
+  - Added unit tests in `library::tests` and `mediaTitle.test.ts`.
+
+---
+
 ## [0.3.9] - 2026-12-13
 
 ### 🐛 Bug Fixes

@@ -25,6 +25,12 @@ describe("mediaTitle", () => {
 
     const multiEp = formatMediaTitle(null, "D:/Shows/Dark.S01E01-E02.1080p.WEB-DL.mkv");
     assert.equal(multiEp, "Dark • S01E01");
+
+    const leadingEp = formatMediaTitle(
+      null,
+      "D:/Telegram/S01E06 The Devils Plan B 2026 720p X265.mkv",
+    );
+    assert.equal(leadingEp, "The Devils Plan B • S01E06");
   });
 
   it("formats music filenames by stripping track numbers and underscores", () => {
